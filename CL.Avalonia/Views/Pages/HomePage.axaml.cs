@@ -20,6 +20,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using CL.Core.Models;
 using CL.Core.Services;
+using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.Models;
 using CL_CLegendary_Launcher_.Avalonia.Services;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels.Pages;
@@ -64,6 +65,10 @@ public partial class HomePage : UserControl
     public HomePage()
     {
         InitializeComponent();
+        VersionMinecraftChangeLog?.AddHandler(
+            InputElement.KeyDownEvent,
+            VersionMinecraftChangeLog_KeyDown,
+            RoutingStrategies.Tunnel | RoutingStrategies.Bubble);
     }
 
     protected override void OnDataContextChanged(EventArgs e)
@@ -224,29 +229,31 @@ public partial class HomePage : UserControl
             CheckMarkVersionSelect_PointerPressed(sender, null!);
     }
 
-    public void SettingPanel_PointerPressed(object? sender, PointerPressedEventArgs e)
+    public void SettingPanel_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         AvaloniaSoundService.Click();
         SettingsRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    public void FolderPanel_PointerPressed(object? sender, PointerPressedEventArgs e)
+    public void FolderPanel_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         AvaloniaSoundService.Click();
         if (FilesMenuGrid != null)
         {
             FlyoutBase.ShowAttachedFlyout(FilesMenuGrid);
-            e.Handled = true;
+            ControlActivator.FocusMenuFlyoutFirstItem(FlyoutBase.GetAttachedFlyout(FilesMenuGrid));
+            if (e != null) e.Handled = true;
         }
     }
 
-    public void InfoPanel_PointerPressed(object? sender, PointerPressedEventArgs e)
+    public void InfoPanel_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         AvaloniaSoundService.Click();
         if (InfoPanel != null)
         {
             FlyoutBase.ShowAttachedFlyout(InfoPanel);
-            e.Handled = true;
+            ControlActivator.FocusMenuFlyoutFirstItem(FlyoutBase.GetAttachedFlyout(InfoPanel));
+            if (e != null) e.Handled = true;
         }
     }
 
@@ -293,17 +300,50 @@ public partial class HomePage : UserControl
 
     #region Діалоги та Зовнішні Посилання
 
-    public async void VersionMinecraftChangeLog_Tapped(object? sender, TappedEventArgs e)
+    private async void VersionMinecraftChangeLog_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+
+        VersionLogItem? item = (e.Source as Control)?.DataContext as VersionLogItem
+            ?? VersionMinecraftChangeLog?.SelectedItem as VersionLogItem;
+
+        if (item == null && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focusedCtrl)
+        {
+            item = focusedCtrl.DataContext as VersionLogItem;
+        }
+
+        if (item != null)
+        {
+            if (VersionMinecraftChangeLog != null)
+            {
+                VersionMinecraftChangeLog.SelectedItem = item;
+            }
+            await OpenChangelogForItemAsync(item);
+        }
+    }
+
+    public async void VersionMinecraftChangeLog_Tapped(object? sender, TappedEventArgs? e)
+    {
+        VersionLogItem? selectedItem = (e?.Source as Control)?.DataContext as VersionLogItem
+            ?? (sender as ListBox)?.SelectedItem as VersionLogItem
+            ?? VersionMinecraftChangeLog?.SelectedItem as VersionLogItem;
+
+        if (selectedItem != null)
+        {
+            await OpenChangelogForItemAsync(selectedItem);
+        }
+    }
+
+    private async Task OpenChangelogForItemAsync(VersionLogItem selectedItem)
     {
         AvaloniaSoundService.Click();
-
-        if (sender is ListBox { SelectedItem: VersionLogItem selectedItem })
+        var dialog = new ChangelogDialog(selectedItem.VersionId, selectedItem.VersionType);
+        Window? owner = TopLevel.GetTopLevel(this) as Window
+            ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (owner != null)
         {
-            var dialog = new ChangelogDialog(selectedItem.VersionId, selectedItem.VersionType);
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime { MainWindow: { } owner })
-            {
-                await dialog.ShowDialog(owner);
-            }
+            await dialog.ShowDialog(owner);
         }
     }
 
@@ -465,10 +505,14 @@ public partial class HomePage : UserControl
 
     public void Support3OSHBr_Click(object? sender, RoutedEventArgs e)
     {
+        if (InfoPanel != null)
+        {
+            FlyoutBase.GetAttachedFlyout(InfoPanel)?.Hide();
+        }
+
         if (TopLevel.GetTopLevel(this) is CL_Main mainWindow)
         {
-            var overlay = mainWindow.FindControl<Grid>("FundraiserOverlay");
-            if (overlay != null) overlay.IsVisible = true;
+            mainWindow.OpenFundraiserOverlay(InfoPanel);
 
             _ = LoadFundraiserAsync(mainWindow);
         }
@@ -535,7 +579,7 @@ public partial class HomePage : UserControl
 
     #region Запуск Гри та Селектор Версій
 
-    public async void PlayTXT_PointerPressed(object? sender, PointerPressedEventArgs e)
+    public async void PlayTXT_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         AvaloniaSoundService.Click();
 
@@ -590,7 +634,7 @@ public partial class HomePage : UserControl
         }
     }
 
-    public async void CheckMarkVersionSelect_PointerPressed(object? sender, PointerPressedEventArgs e)
+    public async void CheckMarkVersionSelect_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         var now = DateTime.UtcNow;
         if ((now - _lastVersionToggleTime).TotalMilliseconds < 300 || _isClosingVersionMenu)

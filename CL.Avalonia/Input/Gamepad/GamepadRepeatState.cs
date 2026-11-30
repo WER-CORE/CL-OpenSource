@@ -21,9 +21,13 @@ public sealed class GamepadRepeatState
     private double _holdElapsedMs;
     private bool _initialDelayPassed;
 
+    private bool _westHeld;
+    private double _westHoldElapsedMs;
+    private bool _westInitialDelayPassed;
+
     public GamepadRepeatState(
-        float enterDeadzone = 0.35f,
-        float exitDeadzone = 0.25f,
+        float enterDeadzone = 0.45f,
+        float exitDeadzone = 0.30f,
         double initialRepeatDelayMs = 400.0,
         double repeatIntervalMs = 120.0)
     {
@@ -48,6 +52,9 @@ public sealed class GamepadRepeatState
         _heldDirection = UiNavAction.None;
         _holdElapsedMs = 0;
         _initialDelayPassed = false;
+        _westHeld = false;
+        _westHoldElapsedMs = 0;
+        _westInitialDelayPassed = false;
         _requireReleaseAfterReset = true;
     }
 
@@ -64,6 +71,9 @@ public sealed class GamepadRepeatState
             _heldDirection = UiNavAction.None;
             _holdElapsedMs = 0;
             _initialDelayPassed = false;
+            _westHeld = false;
+            _westHoldElapsedMs = 0;
+            _westInitialDelayPassed = false;
             _requireReleaseAfterReset = false;
             return 0;
         }
@@ -96,6 +106,49 @@ public sealed class GamepadRepeatState
         written = EmitEdgeAction(snapshot.Buttons, GamepadButtonMask.East, UiNavAction.Back, output, written);
         written = EmitEdgeAction(snapshot.Buttons, GamepadButtonMask.LeftShoulder, UiNavAction.TabPrev, output, written);
         written = EmitEdgeAction(snapshot.Buttons, GamepadButtonMask.RightShoulder, UiNavAction.TabNext, output, written);
+        written = EmitEdgeAction(snapshot.Buttons, GamepadButtonMask.North, UiNavAction.Tertiary, output, written);
+        written = EmitEdgeAction(snapshot.Buttons, GamepadButtonMask.Start, UiNavAction.Submit, output, written);
+
+        bool westNow = (snapshot.Buttons & GamepadButtonMask.West) != 0 &&
+                       (_suppressedButtons & GamepadButtonMask.West) == 0;
+        if (!westNow)
+        {
+            _westHeld = false;
+            _westHoldElapsedMs = 0;
+            _westInitialDelayPassed = false;
+        }
+        else if (!_westHeld)
+        {
+            _westHeld = true;
+            _westHoldElapsedMs = 0;
+            _westInitialDelayPassed = false;
+            if (written < output.Length)
+            {
+                output[written++] = UiNavAction.Secondary;
+            }
+        }
+        else if (deltaMs > 0)
+        {
+            _westHoldElapsedMs += deltaMs;
+            if (!_westInitialDelayPassed)
+            {
+                if (_westHoldElapsedMs >= _initialRepeatDelayMs)
+                {
+                    _westHoldElapsedMs -= _initialRepeatDelayMs;
+                    _westInitialDelayPassed = true;
+                    if (written < output.Length)
+                    {
+                        output[written++] = UiNavAction.Secondary;
+                    }
+                }
+            }
+
+            while (_westInitialDelayPassed && _westHoldElapsedMs >= _repeatIntervalMs && written < output.Length)
+            {
+                _westHoldElapsedMs -= _repeatIntervalMs;
+                output[written++] = UiNavAction.Secondary;
+            }
+        }
 
         DirectionFlags effectiveDirections = currentDirections & ~_suppressedDirections;
         UiNavAction activeDirection = PickPrimaryDirection(effectiveDirections);

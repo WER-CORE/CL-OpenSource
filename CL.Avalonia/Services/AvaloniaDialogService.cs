@@ -81,40 +81,25 @@ public class AvaloniaDialogService : IDialogService
 
     public async Task<string?> OpenFileDialogAsync(string title, string filter)
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
-        {
-            var storage = desktop.MainWindow.StorageProvider;
-            var result = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
-            return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
-        }
-        return null;
+        var result = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
+        return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
     }
 
     public async Task<string?> OpenFolderDialogAsync(string title)
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
-        {
-            var storage = desktop.MainWindow.StorageProvider;
-            var result = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
-            return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
-        }
-        return null;
+        var result = await StorageDialogHelper.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+        return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
     }
 
     public async Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension)
     {
-        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        var result = await StorageDialogHelper.SaveFilePickerAsync(new FilePickerSaveOptions
         {
-            var storage = desktop.MainWindow.StorageProvider;
-            var result = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = title,
-                SuggestedFileName = defaultFileName,
-                DefaultExtension = extension
-            });
-            return StorageItemHelper.TryGetSafeLocalPath(result);
-        }
-        return null;
+            Title = title,
+            SuggestedFileName = defaultFileName,
+            DefaultExtension = extension
+        });
+        return StorageItemHelper.TryGetSafeLocalPath(result);
     }
 
     #region Static Facades

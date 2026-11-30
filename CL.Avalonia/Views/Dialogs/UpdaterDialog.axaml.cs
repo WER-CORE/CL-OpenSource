@@ -107,7 +107,7 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Windows
         private async void SelectPath_Click(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
         {
             var options = new FolderPickerOpenOptions { Title = "Оберіть папку" };
-            var result = await StorageProvider.OpenFolderPickerAsync(options);
+            var result = await StorageDialogHelper.OpenFolderPickerAsync(options, this);
 
             if (result != null && result.Count > 0)
             {

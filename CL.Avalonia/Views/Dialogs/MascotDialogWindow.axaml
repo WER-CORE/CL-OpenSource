@@ -7,9 +7,21 @@
         CanResize="False" WindowStartupLocation="CenterOwner" Topmost="True" ShowInTaskbar="False">
 
     <Window.Styles>
+        <Style Selector="Button.close-btn">
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
         <Style Selector="Button.close-btn:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#C42B1C"/>
             <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.close-btn:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
         <Style Selector="Window">
             <Style.Animations>
@@ -71,6 +83,7 @@
                              FontFamily="{DynamicResource AppFontFamily}" FontSize="14"
                              Foreground="{DynamicResource MainForegroundBrush}" TextWrapping="Wrap"
                              Grid.Row="1" VerticalAlignment="Center" IsReadOnly="True"
+                             Focusable="False" IsTabStop="False"
                              Background="Transparent" BorderThickness="0"
                              SelectionBrush="{DynamicResource MainBackgroundProgressBar}"
                              Height="141" ScrollViewer.VerticalScrollBarVisibility="Visible"/>
@@ -94,6 +107,16 @@
                                 </Style>
                                 <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
                                     <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}"/>
+                                </Style>
+                                <Style Selector="Button:focus-visible">
+                                    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+                                    <Setter Property="BorderThickness" Value="2"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+                                </Style>
+                                <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}"/>
+                                    <Setter Property="BorderThickness" Value="2"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
                                 </Style>
                             </Button.Styles>
                         </Button>
@@ -132,12 +155,21 @@
                                         </LinearGradientBrush>
                                     </Setter>
                                 </Style>
+                                <Style Selector="Button:focus-visible">
+                                    <Setter Property="FocusAdorner" Value="{x:Null}"/>
+                                    <Setter Property="BorderThickness" Value="2"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
+                                </Style>
+                                <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+                                    <Setter Property="BorderThickness" Value="2"/>
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
+                                </Style>
                             </Button.Styles>
                         </Button>
                     </StackPanel>
                 </Grid>
                 <Button Classes="close-btn" Click="BtnCancel_Click"
-                        Background="Transparent" BorderThickness="0"
+                        Background="Transparent"
                         Foreground="{DynamicResource MainForegroundBrush}"
                         Width="35" Height="30" Padding="0" Cursor="Hand"
                         HorizontalAlignment="Right" VerticalAlignment="Top"

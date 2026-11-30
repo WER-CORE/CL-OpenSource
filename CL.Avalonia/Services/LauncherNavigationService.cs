@@ -7,6 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
 using CL_CLegendary_Launcher_.Avalonia;
+using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels.Pages;
 using CL_CLegendary_Launcher_.Avalonia.Views;
 using CL_CLegendary_Launcher_.Avalonia.Views.Pages;
@@ -20,6 +21,7 @@ public class LauncherNavigationService
     private readonly CL_Main _main;
     private readonly IServiceProvider _sp;
     private readonly Control? _bgVisual;
+    private readonly GamepadNavigationRouter? _gamepadRouter;
 
     private int _navigationToken;
     private Control? _currentPage;
@@ -37,6 +39,7 @@ public class LauncherNavigationService
         _main = main;
         _sp = ((App)Application.Current!).ServiceProvider!;
         _bgVisual = _main.FindControl<Control>("MainBackgroundContainer");
+        _gamepadRouter = _sp.GetService(typeof(GamepadNavigationRouter)) as GamepadNavigationRouter;
     }
 
     private HomePage GetOrCreateHomePage()
@@ -279,11 +282,25 @@ public class LauncherNavigationService
         });
     }
 
-    public async void NavigateToSettings() =>
-        await NavigateToPage(GetOrCreateSettingsPage(), LocalizationManager.GetString("DiscordRPC.InSettings", "В налаштуваннях"));
+    public async void NavigateToSettings()
+    {
+        var page = GetOrCreateSettingsPage();
+        await NavigateToPage(page, LocalizationManager.GetString("DiscordRPC.InSettings", "В налаштуваннях"), () =>
+        {
+            Dispatcher.UIThread.Post(() => _gamepadRouter?.FocusFirstInScope(page, _main), DispatcherPriority.Loaded);
+            return Task.CompletedTask;
+        });
+    }
 
-    public async void NavigateToNews() =>
-        await NavigateToPage(GetOrCreateNewsPage(), LocalizationManager.GetString("DiscordRPC.ViewingNews", "Читає новини"));
+    public async void NavigateToNews()
+    {
+        var page = GetOrCreateNewsPage();
+        await NavigateToPage(page, LocalizationManager.GetString("DiscordRPC.ViewingNews", "Читає новини"), () =>
+        {
+            Dispatcher.UIThread.Post(() => _gamepadRouter?.FocusFirstInScope(page, _main), DispatcherPriority.Loaded);
+            return Task.CompletedTask;
+        });
+    }
 
     public async void NavigateToGallery()
     {

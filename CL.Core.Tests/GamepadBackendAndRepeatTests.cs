@@ -112,6 +112,27 @@ public class GamepadBackendAndRepeatTests
     }
 
     [Fact]
+    public void RepeatState_DefaultDeadzones_IgnoreStickSnapbackBelowPoint45()
+    {
+        var state = new GamepadRepeatState();
+        Span<UiNavAction> actions = stackalloc UiNavAction[4];
+
+        var pushRight = new GamepadSnapshot(true, 1, GamepadButtonMask.None, 0.85f, 0f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(1, state.Update(pushRight, 16, actions));
+        Assert.Equal(UiNavAction.Right, actions[0]);
+
+        var snapbackLeft = new GamepadSnapshot(true, 1, GamepadButtonMask.None, -0.42f, 0f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(0, state.Update(snapbackLeft, 16, actions));
+
+        var neutral = new GamepadSnapshot(true, 1, GamepadButtonMask.None, 0f, 0f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(0, state.Update(neutral, 16, actions));
+
+        var deliberateLeft = new GamepadSnapshot(true, 1, GamepadButtonMask.None, -0.50f, 0f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(1, state.Update(deliberateLeft, 16, actions));
+        Assert.Equal(UiNavAction.Left, actions[0]);
+    }
+
+    [Fact]
     public void EdgeButtons_ConfirmBackAndTabs_FireOncePerPressAndRequireRelease()
     {
         var state = new GamepadRepeatState();
@@ -244,5 +265,52 @@ public class GamepadBackendAndRepeatTests
         backend.Poll(ref snapshot);
         Assert.False(snapshot.IsConnected);
         Assert.Equal(0u, snapshot.ActiveDeviceId);
+    }
+
+    [Fact]
+    public void GamepadSnapshot_StoresRightStickAxesAndDefaultsToZero()
+    {
+        var defaultRight = new GamepadSnapshot(true, 2, GamepadButtonMask.None, 0.25f, -0.5f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(0f, defaultRight.RightStickX);
+        Assert.Equal(0f, defaultRight.RightStickY);
+
+        var explicitRight = new GamepadSnapshot(true, 2, GamepadButtonMask.RightShoulder, 0f, 0f, GamepadGlyphStyle.Xbox, 0.75f, -0.9f);
+        Assert.Equal(0.75f, explicitRight.RightStickX);
+        Assert.Equal(-0.9f, explicitRight.RightStickY);
+        Assert.Equal(GamepadButtonMask.RightShoulder, explicitRight.Buttons);
+    }
+
+    [Fact]
+    public void RepeatState_WestRepeatsWhileHeld_AndNorthStartFireOnRisingEdgeOnly()
+    {
+        var state = new GamepadRepeatState(initialRepeatDelayMs: 400, repeatIntervalMs: 120);
+        Span<UiNavAction> actions = stackalloc UiNavAction[8];
+
+        var pressed = new GamepadSnapshot(
+            true,
+            1,
+            GamepadButtonMask.West | GamepadButtonMask.North | GamepadButtonMask.Start,
+            0f,
+            0f,
+            GamepadGlyphStyle.Xbox);
+
+        int count0 = state.Update(pressed, 16, actions);
+        Assert.Equal(3, count0);
+        Assert.Contains(UiNavAction.Tertiary, actions.Slice(0, count0).ToArray());
+        Assert.Contains(UiNavAction.Submit, actions.Slice(0, count0).ToArray());
+        Assert.Contains(UiNavAction.Secondary, actions.Slice(0, count0).ToArray());
+
+        Assert.Equal(0, state.Update(pressed, 200, actions));
+
+        int countAfterDelay = state.Update(pressed, 200, actions);
+        Assert.Equal(1, countAfterDelay);
+        Assert.Equal(UiNavAction.Secondary, actions[0]);
+
+        int countAfterInterval = state.Update(pressed, 120, actions);
+        Assert.Equal(1, countAfterInterval);
+        Assert.Equal(UiNavAction.Secondary, actions[0]);
+
+        var released = new GamepadSnapshot(true, 1, GamepadButtonMask.None, 0f, 0f, GamepadGlyphStyle.Xbox);
+        Assert.Equal(0, state.Update(released, 16, actions));
     }
 }

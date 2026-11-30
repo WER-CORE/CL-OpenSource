@@ -132,10 +132,10 @@
             </TextBox>
 
             <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
-                <Button Background="Transparent" Padding="0" Cursor="Hand" Command="{Binding SelectProviderCommand}" CommandParameter="Modrinth">
+                <Button Background="Transparent" Padding="0" Width="32" Height="32" CornerRadius="6" Cursor="Hand" Command="{Binding SelectProviderCommand}" CommandParameter="Modrinth">
                     <Image Source="avares://CL.Avalonia/Assets/1200-818013157 1.webp" Width="24" Height="24" Opacity="{Binding ModrinthOpacity}" />
                 </Button>
-                <Button Background="Transparent" Padding="0" Cursor="Hand" Command="{Binding SelectProviderCommand}" CommandParameter="CurseForge">
+                <Button Background="Transparent" Padding="0" Width="32" Height="32" CornerRadius="6" Cursor="Hand" Command="{Binding SelectProviderCommand}" CommandParameter="CurseForge">
                     <Image Source="avares://CL.Avalonia/Assets/curseforge-logo-3499974474.webp" Width="24" Height="24" Opacity="{Binding CurseForgeOpacity}" />
                 </Button>
             </StackPanel>
@@ -168,6 +168,13 @@
                         </StackPanel>
 
                         <ListBox x:Name="SearchResultsList" ItemsSource="{Binding SearchResults}" IsVisible="{Binding !IsLoadingMods}" Background="Transparent" BorderThickness="0" Margin="0,5,0,0">
+                            <ListBox.Styles>
+                                <Style Selector="ListBoxItem">
+                                    <Setter Property="Focusable" Value="False" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </ListBox.Styles>
                             <ListBox.ItemTemplate>
                                 <DataTemplate x:DataType="controlsVm:ModSearchCardViewModel">
                                     <controls:ModSearchCard DataContext="{Binding}"/>
@@ -197,6 +204,13 @@
 
                 <Border Grid.Row="1" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="8" Padding="5">
                     <ListBox ItemsSource="{Binding SelectedMods}" Background="Transparent" BorderThickness="0">
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Focusable" Value="False" />
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            </Style>
+                        </ListBox.Styles>
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="controlsVm:SelectedModItemViewModel">
                                 <Border Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="8" Margin="0,0,0,5" Height="40">
@@ -226,7 +240,7 @@
             </Button>
         </Grid>
 
-        <Grid Grid.Row="0" Grid.RowSpan="5" Background="#80000000" IsVisible="{Binding IsMenuInstallerVisible}">
+        <Grid x:Name="MenuInstallerOverlay" Grid.Row="0" Grid.RowSpan="5" Background="#80000000" IsVisible="{Binding IsMenuInstallerVisible}">
             <Border Background="{DynamicResource MainBackgroundBrush}" CornerRadius="14" Width="254" Height="206" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <Grid>
                     <Border BorderBrush="Black" BorderThickness="1" CornerRadius="14"/>

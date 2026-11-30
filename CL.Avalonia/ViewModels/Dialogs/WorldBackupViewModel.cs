@@ -236,6 +236,7 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
 
         Worlds = new ObservableCollection<WorldListItem>(list);
         IsNoWorldsVisible = (list.Count == 0);
+        SelectedWorld = Worlds.Count > 0 ? Worlds[0] : null;
     }
 
     private string GetVersionFromLevelDat(string path)

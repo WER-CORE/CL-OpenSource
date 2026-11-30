@@ -58,7 +58,7 @@
                 <TextBlock x:Name="LoadingText" Text="{Binding LoadingText}" FontSize="16" HorizontalAlignment="Center" TextAlignment="Center" FontFamily="{DynamicResource AppFontFamily}"/>
             </StackPanel>
 
-            <md:MarkdownScrollViewer x:Name="ChangelogMarkdownViewer" Margin="10,0,20,20"
+            <md:MarkdownScrollViewer x:Name="ChangelogMarkdownViewer" Focusable="True" Margin="10,0,20,20"
                                      Markdown="{Binding MarkdownContent}"
                                      IsVisible="{Binding IsMarkdownVisible}">
                 <md:MarkdownScrollViewer.Styles>

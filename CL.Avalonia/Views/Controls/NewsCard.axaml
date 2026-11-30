@@ -36,6 +36,11 @@
         <Style Selector="Button.newsCardBtn:pointerover Border#MainBorder">
             <Setter Property="RenderTransform" Value="scale(1.02)" />
         </Style>
+        <Style Selector="Button.newsCardBtn:focus-visible Border#MainBorder">
+            <Setter Property="RenderTransform" Value="scale(1.02)" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
     </UserControl.Styles>
 
     <Button Classes="newsCardBtn" Command="{Binding OpenNewsCommand}">

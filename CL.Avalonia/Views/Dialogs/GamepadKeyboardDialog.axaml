@@ -1,0 +1,121 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CL_CLegendary_Launcher_.Avalonia.Views.Dialogs.GamepadKeyboardDialog"
+        Width="780"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        WindowDecorations="None"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+    <Window.Styles>
+        <Style Selector="Button.vk-key">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Padding" Value="6,0" />
+            <Setter Property="Margin" Value="3,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Button.vk-key:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+        </Style>
+        <Style Selector="Button.vk-key.vk-accent">
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundProgressBar}" />
+            <Setter Property="Foreground" Value="{DynamicResource MainForegroundBrush}" />
+        </Style>
+        <Style Selector="Button.vk-key.vk-accent /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundProgressBar}" />
+        </Style>
+        <Style Selector="Button.vk-key.vk-selected">
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+        <Style Selector="Button.vk-key.vk-selected /template/ ContentPresenter">
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
+        </Style>
+        <Style Selector="Button.vk-key.vk-accent.vk-selected /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundProgressBar}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </Window.Styles>
+
+    <Border Margin="10"
+            Padding="16"
+            CornerRadius="14"
+            Background="{DynamicResource MainBackgroundBrushServer}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}"
+            BorderThickness="1"
+            BoxShadow="0 10 30 0 #80000000">
+        <Grid RowDefinitions="Auto,Auto,Auto">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" PointerPressed="Header_PointerPressed">
+                <Border Grid.Column="0"
+                        Background="{DynamicResource InputBackgroundBrush}"
+                        BorderBrush="{DynamicResource InputBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="9"
+                        Padding="12,10"
+                        MinHeight="42">
+                    <TextBlock x:Name="PreviewTextBlock"
+                               FontFamily="{DynamicResource AppFontFamily}"
+                               FontSize="16"
+                               Foreground="{DynamicResource MainForegroundBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
+
+                <Border Grid.Column="1"
+                        Margin="10,0,0,0"
+                        Padding="14,0"
+                        MinWidth="56"
+                        CornerRadius="9"
+                        Background="{DynamicResource MainBackgroundButton}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1">
+                    <TextBlock x:Name="LayoutBadgeText"
+                               Text="EN"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"
+                               FontFamily="{DynamicResource AppFontFamily}"
+                               FontSize="13"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource MainForegroundBrush}" />
+                </Border>
+            </Grid>
+
+            <StackPanel x:Name="RowsHost"
+                        Grid.Row="1"
+                        Spacing="6"
+                        Margin="0,12,0,12" />
+
+            <WrapPanel Grid.Row="2"
+                       Orientation="Horizontal"
+                       HorizontalAlignment="Center">
+                <TextBlock x:Name="HintConfirmText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock x:Name="HintBackspaceText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock x:Name="HintSpaceText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock x:Name="HintLayoutText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock x:Name="HintSubmitText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                <TextBlock x:Name="HintCloseText" Margin="8,2" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MutedForegroundBrush}" />
+            </WrapPanel>
+        </Grid>
+    </Border>
+</Window>

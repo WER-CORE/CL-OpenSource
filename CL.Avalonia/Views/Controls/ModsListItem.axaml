@@ -9,6 +9,13 @@
              mc:Ignorable="d"
              MinHeight="108" HorizontalAlignment="Stretch">
 
+    <UserControl.Styles>
+        <Style Selector="Border#Border:focus-within">
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="2" />
+        </Style>
+    </UserControl.Styles>
+
     <Grid x:Name="GirdMain">
         <Border x:Name="Border" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="15">
             <Grid Margin="10">

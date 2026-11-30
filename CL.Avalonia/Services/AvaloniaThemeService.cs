@@ -199,6 +199,12 @@ public class AvaloniaThemeService
         UpdateBrush(resources, "SubtlePressedBrush", isLightSurface ? Colors.Black : Colors.White, 0.18);
         UpdateBrush(resources, "ModalScrimBrush", Colors.Black, isLightSurface ? 0.35 : 0.55);
         UpdateResource(resources, "LinkForegroundBrush", isLightSurface ? "#FF1D4ED8" : "#FF60A5FA");
+        UpdateResource(resources, "MenuFlyoutPresenterBackground", config.SectionColor);
+        UpdateResource(resources, "FlyoutPresenterBackground", config.SectionColor);
+        UpdateResource(resources, "ComboBoxDropDownBackground", config.SectionColor);
+        UpdateBrush(resources, "MenuFlyoutPresenterBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
+        UpdateBrush(resources, "FlyoutPresenterBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
+        UpdateBrush(resources, "ComboBoxDropDownBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
 
         if (Color.TryParse(NormalizeHex(config.SectionColor), out var secColor))
         {

@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Threading;
 using CL.Core.Models;
 using CL.Core.Services;
 using CL_CLegendary_Launcher_.Avalonia.Services;
@@ -16,12 +18,14 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Windows
         {
             InitializeComponent();
             this.EnableAutoMemoryCleanup();
+            InitializeGamepadSupport();
         }
 
         public EulaWindow(EulaConfig? config)
         {
             InitializeComponent();
             this.EnableAutoMemoryCleanup();
+            InitializeGamepadSupport();
             ApplyLocalization();
 
             if (config != null)
@@ -38,6 +42,33 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Windows
             }
 
             Loaded += Window_Loaded;
+        }
+
+        private void InitializeGamepadSupport()
+        {
+            Opened += OnDialogOpened;
+            Closed += OnDialogClosed;
+        }
+
+        private void OnDialogOpened(object? sender, EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsVisible) return;
+                Button? target = BtnAccept.IsVisible && BtnAccept.IsEffectivelyEnabled
+                    ? BtnAccept
+                    : (BtnDecline.IsVisible && BtnDecline.IsEffectivelyEnabled ? BtnDecline : null);
+                if (target != null)
+                {
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(target, NavigationMethod.Directional, KeyModifiers.None);
+                }
+            }, DispatcherPriority.Loaded);
+        }
+
+        private void OnDialogClosed(object? sender, EventArgs e)
+        {
+            Opened -= OnDialogOpened;
+            Closed -= OnDialogClosed;
         }
 
         private async void Window_Loaded(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)

@@ -8,7 +8,10 @@ public readonly struct GamepadSnapshot
         GamepadButtonMask buttons,
         float leftStickX,
         float leftStickY,
-        GamepadGlyphStyle glyphStyle)
+        GamepadGlyphStyle glyphStyle,
+        float rightStickX = 0f,
+        float rightStickY = 0f,
+        GamepadDeviceInfo? deviceInfo = null)
     {
         IsConnected = isConnected;
         ActiveDeviceId = activeDeviceId;
@@ -16,6 +19,9 @@ public readonly struct GamepadSnapshot
         LeftStickX = leftStickX;
         LeftStickY = leftStickY;
         GlyphStyle = glyphStyle;
+        RightStickX = rightStickX;
+        RightStickY = rightStickY;
+        DeviceInfo = deviceInfo;
     }
 
     public bool IsConnected { get; }
@@ -23,7 +29,10 @@ public readonly struct GamepadSnapshot
     public GamepadButtonMask Buttons { get; }
     public float LeftStickX { get; }
     public float LeftStickY { get; }
+    public float RightStickX { get; }
+    public float RightStickY { get; }
     public GamepadGlyphStyle GlyphStyle { get; }
+    public GamepadDeviceInfo? DeviceInfo { get; }
 
     public static GamepadSnapshot Disconnected => default;
 }

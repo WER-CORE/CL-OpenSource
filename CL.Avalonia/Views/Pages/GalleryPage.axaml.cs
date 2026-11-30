@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using CL.Core.Models;
 using CL.Core.Services;
+using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.Services;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels.Pages;
 
@@ -25,14 +26,18 @@ public partial class GalleryPage : UserControl
 
     private GalleryPageViewModel? _boundVm;
     private bool _isUpdatingSelectionProgrammatically;
+    private readonly FocusScopeTrap? _focusScopeTrap;
+    private Control? _lastSelectedContainer;
 
     public GalleryPage()
     {
         InitializeComponent();
 
+        var sp = (Application.Current as App)?.ServiceProvider;
+        _focusScopeTrap = sp?.GetService(typeof(FocusScopeTrap)) as FocusScopeTrap;
+
         if (DataContext is not GalleryPageViewModel)
         {
-            var sp = (Application.Current as App)?.ServiceProvider;
             DataContext = sp?.GetService(typeof(GalleryPageViewModel)) as GalleryPageViewModel ?? new GalleryPageViewModel();
         }
     }
@@ -71,6 +76,7 @@ public partial class GalleryPage : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         SettingsPageViewModel.LanguageConfigurationChanged -= OnLanguageChanged;
+        _focusScopeTrap?.PopScope(ActionPanel);
     }
 
     private void OnLanguageChanged() => Dispatcher.UIThread.Post(ApplyLocalization);
@@ -142,20 +148,55 @@ public partial class GalleryPage : UserControl
 
     public void ScreenshotsList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        AvaloniaSoundService.Click();
-        if (_boundVm == null) return;
+        if (_isUpdatingSelectionProgrammatically || _boundVm == null) return;
 
+        AvaloniaSoundService.Click();
         _boundVm.SelectedScreenshot = ScreenshotsList.SelectedItem as ScreenshotItem;
 
         if (_boundVm.SelectedScreenshot != null)
         {
             SelectedFileNameText.Text = _boundVm.SelectedFileName;
+            _lastSelectedContainer = ScreenshotsList.SelectedIndex >= 0
+                ? ScreenshotsList.ContainerFromIndex(ScreenshotsList.SelectedIndex)
+                : null;
             AvaloniaAnimationService.AnimatePageTransition(ActionPanel);
+            _focusScopeTrap?.PushScope(
+                ActionPanel,
+                returnFocusTo: _lastSelectedContainer ?? ScreenshotsList,
+                onBack: CloseActionPanelFromGamepad);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (ActionPanel.IsVisible && BtnOpenImage is { IsVisible: true, IsEffectivelyEnabled: true })
+                {
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(BtnOpenImage, NavigationMethod.Directional, KeyModifiers.None);
+                }
+            }, DispatcherPriority.Loaded);
         }
         else
         {
+            _focusScopeTrap?.PopScope(ActionPanel);
             AvaloniaAnimationService.AnimatePageTransitionExit(ActionPanel);
         }
+    }
+
+    private void CloseActionPanelFromGamepad()
+    {
+        _isUpdatingSelectionProgrammatically = true;
+        try
+        {
+            ScreenshotsList.SelectedItem = null;
+            if (_boundVm != null)
+            {
+                _boundVm.SelectedScreenshot = null;
+            }
+        }
+        finally
+        {
+            _isUpdatingSelectionProgrammatically = false;
+        }
+
+        _focusScopeTrap?.PopScope(ActionPanel);
+        AvaloniaAnimationService.AnimatePageTransitionExit(ActionPanel);
     }
 
     public void ScreenshotsList_DoubleTapped(object? sender, TappedEventArgs e) =>
@@ -170,9 +211,44 @@ public partial class GalleryPage : UserControl
     public void BtnDelete_Click(object? sender, RoutedEventArgs e)
     {
         AvaloniaSoundService.Click();
+        int deletedIndex = ScreenshotsList.SelectedIndex;
         if (_boundVm != null && _boundVm.DeleteScreenshot())
         {
+            _isUpdatingSelectionProgrammatically = true;
+            try
+            {
+                ScreenshotsList.SelectedItem = null;
+            }
+            finally
+            {
+                _isUpdatingSelectionProgrammatically = false;
+            }
+
+            _focusScopeTrap?.PopScope(ActionPanel);
             AvaloniaAnimationService.AnimatePageTransitionExit(ActionPanel);
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                var fm = TopLevel.GetTopLevel(this)?.FocusManager;
+                if (fm == null) return;
+
+                if (ScreenshotsList.ItemCount > 0)
+                {
+                    int targetIdx = Math.Clamp(deletedIndex, 0, ScreenshotsList.ItemCount - 1);
+                    ScreenshotsList.ScrollIntoView(targetIdx);
+                    ScreenshotsList.UpdateLayout();
+                    if (ScreenshotsList.ContainerFromIndex(targetIdx) is { } nextContainer)
+                    {
+                        fm.Focus(nextContainer, NavigationMethod.Directional, KeyModifiers.None);
+                        return;
+                    }
+                }
+
+                if (BtnRefresh is { IsEffectivelyEnabled: true })
+                {
+                    fm.Focus(BtnRefresh, NavigationMethod.Directional, KeyModifiers.None);
+                }
+            }, DispatcherPriority.Loaded);
         }
     }
 }

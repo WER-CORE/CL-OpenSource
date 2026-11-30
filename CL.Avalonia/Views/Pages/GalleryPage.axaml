@@ -152,6 +152,11 @@
                                         <Setter Property="Background" Value="#30FFFFFF" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Style>
+                                    <Style Selector="ListBoxItem:focus-visible Border.ImageContainer">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                    </Style>
                                 </ListBox.Styles>
 
                                 <ListBox.ItemTemplate>
@@ -209,6 +214,7 @@
                             </StackPanel>
 
                             <Border x:Name="ActionPanel"
+                            ZIndex="20"
                             VerticalAlignment="Bottom" HorizontalAlignment="Center"
                             Margin="0,0,0,30" Padding="20,10"
                             Background="{DynamicResource MainBackgroundBrushServer}"

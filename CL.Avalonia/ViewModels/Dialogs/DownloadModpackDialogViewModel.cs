@@ -645,7 +645,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
             }
         };
 
-        var result = await mainWindow.StorageProvider.OpenFilePickerAsync(options);
+        var result = await StorageDialogHelper.OpenFilePickerAsync(options);
         if (result == null || result.Count == 0) return;
 
         string? archivePath = StorageItemHelper.TryGetSafeLocalPath(result[0]);

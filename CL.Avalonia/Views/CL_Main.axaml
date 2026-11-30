@@ -50,17 +50,9 @@
 			<Setter Property="Foreground" Value="{DynamicResource MainForegroundBrush}" />
 			<Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
 		</Style>
-		<Style Selector="MenuFlyoutPresenter">
-			<Setter Property="Background" Value="{DynamicResource MainBackgroundBrushServer}" />
-			<Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
-			<Setter Property="BorderThickness" Value="1" />
-			<Setter Property="CornerRadius" Value="10" />
-		</Style>
-		<Style Selector="MenuItem">
-			<Setter Property="Foreground" Value="{DynamicResource MainForegroundBrush}" />
-		</Style>
 		<Style Selector="Border.nav-pill-item">
-			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="Background" Value="Transparent" />
+			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="Transparent" />
 			<Setter Property="Focusable" Value="True" />
 			<Setter Property="Transitions">
@@ -73,7 +65,9 @@
 			<Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
 		</Style>
 		<Style Selector="Border.nav-pill-item:focus-visible">
-			<Setter Property="BorderBrush" Value="{DynamicResource MainBackgroundProgressBar}" />
+			<Setter Property="BorderThickness" Value="2" />
+			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+			<Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
 		</Style>
 	</Window.Styles>
 	<LayoutTransformControl x:Name="RootLayoutTransform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
@@ -184,7 +178,7 @@
                             <StackPanel Name="TopMenuStackPanel" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="8,0">
 
                                 <Border Name="PlayBtnBorder" Classes="nav-pill-item" CornerRadius="18" Height="36" Margin="0,0,2,0" Padding="12,0"
-                                        Background="Transparent" Cursor="Hand" PointerPressed="PlayTXTPanelSelect_MouseDown"
+                                        Cursor="Hand" PointerPressed="PlayTXTPanelSelect_MouseDown"
                                         KeyDown="NavMenuItem_KeyDown" Tag="0"
                                         ToolTip.Tip="Головна сторінка"
                                         PointerEntered="MenuButton_MouseEnter" PointerExited="MenuButton_MouseLeave">
@@ -200,7 +194,7 @@
                                 </Border>
 
                                 <Border Name="ModpacksBtnBorder" Classes="nav-pill-item" CornerRadius="18" Height="36" Margin="0,0,2,0" Padding="12,0"
-                                        Background="Transparent" Cursor="Hand" PointerPressed="modbuilds_MouseDown"
+                                        Cursor="Hand" PointerPressed="modbuilds_MouseDown"
                                         KeyDown="NavMenuItem_KeyDown" Tag="1"
                                         ToolTip.Tip="Створити або імпортувати збірку"
                                         PointerEntered="MenuButton_MouseEnter" PointerExited="MenuButton_MouseLeave">
@@ -217,7 +211,7 @@
                                 </Border>
 
                                 <Border Name="ModsBtnBorder" Classes="nav-pill-item" CornerRadius="18" Height="36" Margin="0,0,2,0" Padding="12,0"
-                                        Background="Transparent" Cursor="Hand" PointerPressed="ModsTXTPanelSelect_MouseDown"
+                                        Cursor="Hand" PointerPressed="ModsTXTPanelSelect_MouseDown"
                                         KeyDown="NavMenuItem_KeyDown" Tag="2"
                                         ToolTip.Tip="Завантаження модів"
                                         PointerEntered="MenuButton_MouseEnter" PointerExited="MenuButton_MouseLeave">
@@ -233,7 +227,7 @@
                                 </Border>
 
                                 <Border Name="ServersBtnBorder" Classes="nav-pill-item" CornerRadius="18" Height="36" Margin="0,0,2,0" Padding="12,0"
-                                        Background="Transparent" Cursor="Hand" PointerPressed="ServerTXTPanelSelect_MouseDown"
+                                        Cursor="Hand" PointerPressed="ServerTXTPanelSelect_MouseDown"
                                         KeyDown="NavMenuItem_KeyDown" Tag="3"
                                         ToolTip.Tip="Список серверів"
                                         PointerEntered="MenuButton_MouseEnter" PointerExited="MenuButton_MouseLeave">
@@ -250,7 +244,7 @@
                                 </Border>
 
                                 <Border Name="GalleryBtnBorder" Classes="nav-pill-item" CornerRadius="18" Height="36" Margin="0" Padding="12,0"
-                                        Background="Transparent" Cursor="Hand" PointerPressed="PhotoMinecraftTXT_MouseDown"
+                                        Cursor="Hand" PointerPressed="PhotoMinecraftTXT_MouseDown"
                                         KeyDown="NavMenuItem_KeyDown" Tag="4"
                                         ToolTip.Tip="Скріншоти"
                                         PointerEntered="MenuButton_MouseEnter" PointerExited="MenuButton_MouseLeave">
@@ -311,7 +305,8 @@
 
                             <Border CornerRadius="26" Background="{DynamicResource GlassTintBrush}" />
 
-                            <Button Classes="subtle-action"
+                            <Button x:Name="AccountTriggerBtn"
+                                    Classes="subtle-action"
                                     Click="AccountTriggerBtn_Click"
                                     HorizontalAlignment="Stretch"
                                     VerticalAlignment="Stretch"
@@ -385,7 +380,7 @@
                                    FontFamily="{DynamicResource AppFontFamily}" FontSize="13" FontWeight="SemiBold"
                                    Foreground="{DynamicResource MainForegroundBrush}"
                                    VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <Button Grid.Column="2" Classes="subtle-action" Click="CloseStatsBtn_Click"
+                        <Button x:Name="CloseStatsBtn" Grid.Column="2" Classes="subtle-action" Click="CloseStatsBtn_Click"
                                 Width="24" Height="24" Padding="0" CornerRadius="6"
                                 ToolTip.Tip="Закрити">
                             <ic:SymbolIcon Symbol="Dismiss" FontSize="12" Foreground="{DynamicResource MutedForegroundBrush}" />
@@ -452,6 +447,7 @@
 
                         <ListBox.Styles>
                             <Style Selector="ListBoxItem">
+                                <Setter Property="Focusable" Value="False" />
                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                 <Setter Property="HorizontalAlignment" Value="Stretch" />
                                 <Setter Property="Padding" Value="2,3" />
@@ -697,7 +693,9 @@
                     <Grid Grid.Row="0" Margin="0,0,0,15">
                         <TextBlock x:Name="Loc_TxtFundTitle" Text="АКТУАЛЬНІ ЗБОРИ" Foreground="#FFB74D"
                                    FontWeight="Bold" FontSize="18" VerticalAlignment="Center" />
-                        <Button Background="Transparent" BorderThickness="0"
+                        <Button x:Name="CloseFundraiserBtn"
+                                Classes="subtle-action"
+                                Width="32" Height="32" CornerRadius="8"
                                 Foreground="{DynamicResource MainForegroundBrush}"
                                 HorizontalAlignment="Right" VerticalAlignment="Center" Click="CloseFundraiser_Click"
                                 Cursor="Hand" Padding="0">

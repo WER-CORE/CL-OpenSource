@@ -12,7 +12,10 @@ public enum UiNavAction
     Confirm,
     Back,
     TabPrev,
-    TabNext
+    TabNext,
+    Secondary,
+    Tertiary,
+    Submit
 }
 
 public enum GamepadGlyphStyle
@@ -20,7 +23,8 @@ public enum GamepadGlyphStyle
     Unknown = 0,
     Xbox,
     PlayStation,
-    Nintendo
+    Nintendo,
+    Generic
 }
 
 [Flags]
@@ -34,5 +38,8 @@ public enum GamepadButtonMask : ushort
     South = 1 << 4,
     East = 1 << 5,
     LeftShoulder = 1 << 6,
-    RightShoulder = 1 << 7
+    RightShoulder = 1 << 7,
+    West = 1 << 8,
+    North = 1 << 9,
+    Start = 1 << 10
 }

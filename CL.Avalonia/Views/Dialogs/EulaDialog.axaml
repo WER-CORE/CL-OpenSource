@@ -18,9 +18,42 @@
     </Window.Resources>
 
     <Window.Styles>
+        <Style Selector="Button.close-btn">
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
         <Style Selector="Button.close-btn:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#C42B1C"/>
             <Setter Property="Foreground" Value="White"/>
+        </Style>
+        <Style Selector="Button.close-btn:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.eula-action">
+            <Setter Property="BorderThickness" Value="0"/>
+        </Style>
+        <Style Selector="Button.eula-action:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Button.eula-action:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="ScrollViewer#EulaScrollViewer:focus-visible">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border BorderThickness="2"
+                            BorderBrush="{DynamicResource GamepadFocusBorderBrush}"
+                            CornerRadius="8" />
+                </FocusAdornerTemplate>
+            </Setter>
         </Style>
     </Window.Styles>
 
@@ -39,7 +72,7 @@
                                    VerticalAlignment="Center"/>
 
                         <Button Grid.Column="1" Classes="close-btn" Click="Decline_Click"
-                                Background="Transparent" BorderThickness="0"
+                                Background="Transparent"
                                 Foreground="{DynamicResource MainForegroundBrush}"
                                 Width="35" Height="30" Padding="0" Cursor="Hand"
                                 CornerRadius="6" ToolTip.Tip="Закрити вікно">
@@ -71,7 +104,7 @@
                     </Border>
 
                     <Border Grid.Row="1" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="10" BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1">
-                        <ScrollViewer Margin="10,10,4,10" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="EulaScrollViewer" Focusable="True" Margin="10,10,4,10" HorizontalScrollBarVisibility="Disabled">
                             <TextBlock x:Name="EulaContentText"
                                        Foreground="{DynamicResource MainForegroundBrush}" FontSize="13" TextWrapping="Wrap"
                                        FontFamily="{DynamicResource AppFontFamily}"/>
@@ -108,12 +141,12 @@
                         </ComboBox>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right">
-                            <Button x:Name="BtnDecline" Content="Я не згоден (Вихід)" Height="40" Padding="20,0"
-                                    Background="Transparent" Foreground="#FF5555" BorderThickness="0"
+                            <Button x:Name="BtnDecline" Classes="eula-action" Content="Я не згоден (Вихід)" Height="40" Padding="20,0"
+                                    Background="Transparent" Foreground="#FF5555"
                                     Cursor="Hand" Click="Decline_Click" FontWeight="SemiBold" Margin="0,0,15,0"/>
 
-                            <Button x:Name="BtnAccept" Content="Згода!" Height="40" Padding="30,0"
-                                    Background="#FF1843C9" Foreground="White" BorderThickness="0" CornerRadius="10"
+                            <Button x:Name="BtnAccept" Classes="eula-action" Content="Згода!" Height="40" Padding="30,0"
+                                    Background="#FF1843C9" Foreground="White" CornerRadius="10"
                                     Cursor="Hand" Click="Accept_Click" FontWeight="Bold"/>
                         </StackPanel>
                     </Grid>

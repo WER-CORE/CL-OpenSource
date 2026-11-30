@@ -130,18 +130,31 @@ public partial class CL_Main : Window
             {
                 _gamepadRouter.TabNavigationRequested -= OnGamepadTabNavigationRequested;
                 _gamepadRouter.TabNavigationRequested += OnGamepadTabNavigationRequested;
+                _gamepadRouter.UnscopedBackRequested -= OnGamepadUnscopedBackRequested;
+                _gamepadRouter.UnscopedBackRequested += OnGamepadUnscopedBackRequested;
             }
             if ((Application.Current as App)?.ServiceProvider?.GetService(typeof(GamepadInputService)) is GamepadInputService gamepadService)
             {
+                gamepadService.GamepadConnected -= OnGamepadConnected;
+                gamepadService.GamepadConnected += OnGamepadConnected;
                 gamepadService.Start();
+                if (gamepadService.ActiveDevice is { } initialDevice)
+                {
+                    Dispatcher.UIThread.Post(() => OnGamepadConnected(initialDevice), DispatcherPriority.Background);
+                }
             }
         };
 
         Closed += (_, _) =>
         {
+            if ((Application.Current as App)?.ServiceProvider?.GetService(typeof(GamepadInputService)) is GamepadInputService gamepadService)
+            {
+                gamepadService.GamepadConnected -= OnGamepadConnected;
+            }
             if (_gamepadRouter != null)
             {
                 _gamepadRouter.TabNavigationRequested -= OnGamepadTabNavigationRequested;
+                _gamepadRouter.UnscopedBackRequested -= OnGamepadUnscopedBackRequested;
             }
             _focusScopeTrap?.Clear();
             (Application.Current as App)?.ShutdownGamepadService();
@@ -578,6 +591,66 @@ public partial class CL_Main : Window
         else if (ReferenceEquals(targetTab, GalleryBtnBorder)) PhotoMinecraftTXT_MouseDown(targetTab, null!);
 
         TopLevel.GetTopLevel(this)?.FocusManager?.Focus(targetTab, NavigationMethod.Directional, KeyModifiers.None);
+        Dispatcher.UIThread.Post(
+            () => TopLevel.GetTopLevel(this)?.FocusManager?.Focus(targetTab, NavigationMethod.Directional, KeyModifiers.None),
+            DispatcherPriority.Loaded);
+    }
+
+    private readonly System.Collections.Generic.HashSet<uint> _notifiedGamepadIds = new();
+
+    private void OnGamepadConnected(GamepadDeviceInfo device)
+    {
+        if (!_notifiedGamepadIds.Add(device.InstanceId))
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var gamepadService = (Application.Current as App)?.ServiceProvider?.GetService(typeof(GamepadInputService)) as GamepadInputService;
+            bool hasSavedProfile = gamepadService?.MappingConfig.FindProfile(device.Guid, device.Name) != null;
+
+            if (device.IsUnknownGamepad && !hasSavedProfile)
+            {
+                string title = LocalizationManager.GetString("Gamepad.UnknownConnectedTitle", "Невідомий геймпад");
+                string msgTemplate = LocalizationManager.GetString(
+                    "Gamepad.UnknownConnectedMessage",
+                    "Підключено невідомий пристрій: {0}. Відкрийте «Налаштування → Геймпад» для кастомізації кнопок.");
+                AvaloniaNotificationService.ShowNotification(title, string.Format(msgTemplate, device.Name), sec: 6);
+            }
+            else
+            {
+                string title = LocalizationManager.GetString("Gamepad.ConnectedTitle", "Геймпад підключено");
+                string msgTemplate = LocalizationManager.GetString("Gamepad.ConnectedMessage", "Підключено геймпад: {0}");
+                AvaloniaNotificationService.ShowNotification(title, string.Format(msgTemplate, device.Name), sec: 4);
+            }
+        });
+    }
+
+    private bool OnGamepadUnscopedBackRequested(Window? window)
+    {
+        if (!ReferenceEquals(window, this)) return false;
+
+        if (PageHost?.Content is NewsPage newsPage)
+        {
+            if (newsPage.TryHandleBack())
+            {
+                return true;
+            }
+
+            PlayTXTPanelSelect_MouseDown(PlayBtnBorder, null!);
+            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(PlayBtnBorder, NavigationMethod.Directional, KeyModifiers.None);
+            return true;
+        }
+
+        if (PageHost?.Content is SettingsPage)
+        {
+            PlayTXTPanelSelect_MouseDown(PlayBtnBorder, null!);
+            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(PlayBtnBorder, NavigationMethod.Directional, KeyModifiers.None);
+            return true;
+        }
+
+        return false;
     }
 
     #endregion
@@ -627,13 +700,14 @@ public partial class CL_Main : Window
             }
             else
             {
-                _focusScopeTrap?.PushScope(PanelManegerAccount, onBack: CloseAccountMenuFromGamepad);
+                _focusScopeTrap?.PushScope(PanelManegerAccount, returnFocusTo: AccountTriggerBtn, onBack: CloseAccountMenuFromGamepad);
                 AvaloniaAnimationService.AnimateRotation(CheckMarkAccount, 180);
                 AvaloniaAnimationService.AnimatePageTransition(PanelManegerAccount, -20);
 
                 var panelListStats = this.FindControl<Control>("PanelListStats");
                 if (panelListStats is { IsVisible: true })
                 {
+                    _focusScopeTrap?.PopScope(panelListStats);
                     AvaloniaAnimationService.AnimatePageTransitionExit(panelListStats, 20, 0.2);
                 }
 
@@ -870,6 +944,7 @@ public partial class CL_Main : Window
         var panelListStats = this.FindControl<Control>("PanelListStats");
         if (panelListStats is { IsVisible: true })
         {
+            _focusScopeTrap?.PopScope(panelListStats);
             AvaloniaAnimationService.AnimatePageTransitionExit(panelListStats, 20);
         }
     }
@@ -888,20 +963,51 @@ public partial class CL_Main : Window
                 textStats.Text = _boundVm.GetFormattedStats();
         }
 
+        _focusScopeTrap?.PopScope(PanelManegerAccount);
         AvaloniaAnimationService.AnimatePageTransitionExit(PanelManegerAccount, -20, 0.2);
         AvaloniaAnimationService.AnimateRotation(CheckMarkAccount, 0);
 
         var panelListStats = this.FindControl<Control>("PanelListStats");
         if (panelListStats != null)
+        {
             AvaloniaAnimationService.AnimatePageTransition(panelListStats, 20);
+            _focusScopeTrap?.PushScope(panelListStats, returnFocusTo: AccountTriggerBtn, onBack: () => CloseStatsBtn_Click(null, new RoutedEventArgs()));
+            Dispatcher.UIThread.Post(() => _gamepadRouter?.FocusFirstInScope(panelListStats, this), DispatcherPriority.Loaded);
+        }
     }
 
     #endregion
 
     #region Оверлеї Зборів та Туторіалу
 
-    public void FundraiserOverlay_MouseDown(object? sender, PointerPressedEventArgs e) =>
+    public void OpenFundraiserOverlay(IInputElement? returnFocusTo = null)
+    {
+        FundraiserOverlay.IsVisible = true;
+        _focusScopeTrap?.PushScope(FundraiserOverlay, returnFocusTo: returnFocusTo, onBack: CloseFundraiserFromGamepad);
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (CloseFundraiserBtn is { IsVisible: true, IsEffectivelyEnabled: true })
+            {
+                TopLevel.GetTopLevel(this)?.FocusManager?.Focus(CloseFundraiserBtn, NavigationMethod.Directional, KeyModifiers.None);
+            }
+            else
+            {
+                _gamepadRouter?.FocusFirstInScope(FundraiserOverlay, this);
+            }
+        }, DispatcherPriority.Background);
+    }
+
+    private void CloseFundraiserFromGamepad()
+    {
+        if (!FundraiserOverlay.IsVisible) return;
         FundraiserOverlay.IsVisible = false;
+        _focusScopeTrap?.PopScope(FundraiserOverlay);
+    }
+
+    public void FundraiserOverlay_MouseDown(object? sender, PointerPressedEventArgs e)
+    {
+        CloseFundraiserFromGamepad();
+    }
 
     public void FundraiserCard_MouseDown(object? sender, PointerPressedEventArgs e) =>
         e.Handled = true;
@@ -909,7 +1015,7 @@ public partial class CL_Main : Window
     public void CloseFundraiser_Click(object? sender, RoutedEventArgs e)
     {
         AvaloniaSoundService.Click();
-        FundraiserOverlay.IsVisible = false;
+        CloseFundraiserFromGamepad();
     }
 
     public void BtnFund_Click(object? sender, RoutedEventArgs e) => OpenButtonTagUrl(sender);

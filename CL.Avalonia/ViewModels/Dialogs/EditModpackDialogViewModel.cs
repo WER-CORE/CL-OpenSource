@@ -251,7 +251,17 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         vm.CloseAction = () => dialog.Close();
         dialog.DataContext = vm;
 
-        await dialog.ShowDialog(desktop.MainWindow!);
+        global::Avalonia.Controls.Window? owner = null;
+        foreach (global::Avalonia.Controls.Window w in desktop.Windows)
+        {
+            if (w is Views.Dialogs.EditModpackDialog && w.IsVisible)
+            {
+                owner = w;
+            }
+        }
+        owner ??= desktop.MainWindow;
+
+        await dialog.ShowDialog(owner!);
 
         await RefreshListAsync();
     }
@@ -614,35 +624,32 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ChangeIcon()
     {
-        if (global::Avalonia.Application.Current?.ApplicationLifetime is global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            var files = await desktop.MainWindow.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            Title = "Оберіть іконку",
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg" } } }
+        });
+
+        if (files.Count > 0)
+        {
+            string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(files[0]);
+            if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
             {
-                Title = "Оберіть іконку",
-                AllowMultiple = false,
-                FileTypeFilter = new[] { new FilePickerFileType("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg" } } }
-            });
-
-            if (files.Count > 0)
-            {
-                string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(files[0]);
-                if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
-                {
-                    _dialogService.ShowMessage(
-                        LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
-                        LocalizationManager.GetString("Dialogs.Error", "Помилка"),
-                        MascotEmotion.Sad);
-                    return;
-                }
-
-                string targetPath = Path.Combine(_modpack.Path, "icon.png");
-                File.Copy(sourcePath, targetPath, true);
-                SaveProperty("UrlImage", targetPath);
-
-                AvaloniaImageHelper.ClearCache();
-
-                LoadIcon();
+                _dialogService.ShowMessage(
+                    LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
+                    LocalizationManager.GetString("Dialogs.Error", "Помилка"),
+                    MascotEmotion.Sad);
+                return;
             }
+
+            string targetPath = Path.Combine(_modpack.Path, "icon.png");
+            File.Copy(sourcePath, targetPath, true);
+            SaveProperty("UrlImage", targetPath);
+
+            AvaloniaImageHelper.ClearCache();
+
+            LoadIcon();
         }
     }
 
@@ -655,67 +662,61 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseJavaAsync()
     {
-        if (global::Avalonia.Application.Current?.ApplicationLifetime is global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            var files = await desktop.MainWindow.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-            {
-                Title = LocalizationManager.GetString("Modpacks.SelectJavaTitle", "Оберіть виконуваний файл Java (javaw.exe або java)"),
-                AllowMultiple = false
-            });
+            Title = LocalizationManager.GetString("Modpacks.SelectJavaTitle", "Оберіть виконуваний файл Java (javaw.exe або java)"),
+            AllowMultiple = false
+        });
 
-            if (files.Count > 0)
+        if (files.Count > 0)
+        {
+            string? path = StorageItemHelper.TryGetSafeLocalPath(files[0]);
+            if (string.IsNullOrWhiteSpace(path))
             {
-                string? path = StorageItemHelper.TryGetSafeLocalPath(files[0]);
-                if (string.IsNullOrWhiteSpace(path))
-                {
-                    _dialogService.ShowMessage(
-                        LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
-                        LocalizationManager.GetString("Dialogs.Error", "Помилка"),
-                        MascotEmotion.Sad);
-                    return;
-                }
-
-                if (!AvailableJavaPaths.Contains(path))
-                {
-                    AvailableJavaPaths.Add(path);
-                }
-                JavaPath = path;
+                _dialogService.ShowMessage(
+                    LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
+                    LocalizationManager.GetString("Dialogs.Error", "Помилка"),
+                    MascotEmotion.Sad);
+                return;
             }
+
+            if (!AvailableJavaPaths.Contains(path))
+            {
+                AvailableJavaPaths.Add(path);
+            }
+            JavaPath = path;
         }
     }
 
     [RelayCommand]
     private async Task AddFile()
     {
-        if (global::Avalonia.Application.Current?.ApplicationLifetime is global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            var files = await desktop.MainWindow.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            Title = LocalizationManager.GetString("Modpacks.ModpackAddFileBtn", "Додати файли"),
+            AllowMultiple = true
+        });
+
+        if (files.Count > 0)
+        {
+            string folder = SelectedTabIndex switch { 0 => "mods", 1 => "resourcepacks", 2 => "shaderpacks", 3 => "saves", _ => "mods" };
+
+            string baseModsPath = GetModsBasePath();
+            string targetDir = Path.Combine(baseModsPath, folder);
+            Directory.CreateDirectory(targetDir);
+
+            foreach (var file in files)
             {
-                Title = LocalizationManager.GetString("Modpacks.ModpackAddFileBtn", "Додати файли"),
-                AllowMultiple = true
-            });
+                string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(file);
+                if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
+                    continue;
 
-            if (files.Count > 0)
-            {
-                string folder = SelectedTabIndex switch { 0 => "mods", 1 => "resourcepacks", 2 => "shaderpacks", 3 => "saves", _ => "mods" };
-
-                string baseModsPath = GetModsBasePath();
-                string targetDir = Path.Combine(baseModsPath, folder);
-                Directory.CreateDirectory(targetDir);
-
-                foreach (var file in files)
-                {
-                    string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(file);
-                    if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
-                        continue;
-
-                    string targetFile = Path.Combine(targetDir, file.Name);
-                    File.Copy(sourcePath, targetFile, true);
-                    if (SelectedTabIndex == 3 && file.Name.EndsWith(".zip"))
-                        CL.Core.Helpers.ZipHelper.ExtractMap(targetFile, targetDir);
-                }
-                await RefreshListAsync();
+                string targetFile = Path.Combine(targetDir, file.Name);
+                File.Copy(sourcePath, targetFile, true);
+                if (SelectedTabIndex == 3 && file.Name.EndsWith(".zip"))
+                    CL.Core.Helpers.ZipHelper.ExtractMap(targetFile, targetDir);
             }
+            await RefreshListAsync();
         }
     }
 

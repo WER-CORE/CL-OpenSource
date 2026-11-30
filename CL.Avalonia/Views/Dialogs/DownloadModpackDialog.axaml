@@ -124,10 +124,10 @@
                 <Border Grid.Column="2" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="8" Padding="6,0" Margin="10,0,0,0"
                         IsEnabled="{Binding CanInteract}">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="8">
-                        <Button Background="Transparent" Padding="0" Command="{Binding SelectSiteCommand}" CommandParameter="Modrinth" Cursor="Hand" ToolTip.Tip="{Binding ModrinthTooltip}">
+                        <Button Background="Transparent" Padding="0" Width="28" Height="28" CornerRadius="6" Command="{Binding SelectSiteCommand}" CommandParameter="Modrinth" Cursor="Hand" ToolTip.Tip="{Binding ModrinthTooltip}">
                             <Image Source="avares://CL.Avalonia/Assets/1200-818013157 1.webp" Width="20" Height="20" Opacity="{Binding SelectedSite, Converter={StaticResource SiteOpacityConverter}, ConverterParameter=Modrinth}" />
                         </Button>
-                        <Button Background="Transparent" Padding="0" Command="{Binding SelectSiteCommand}" CommandParameter="CurseForge" Cursor="Hand" ToolTip.Tip="{Binding CurseForgeTooltip}">
+                        <Button Background="Transparent" Padding="0" Width="28" Height="28" CornerRadius="6" Command="{Binding SelectSiteCommand}" CommandParameter="CurseForge" Cursor="Hand" ToolTip.Tip="{Binding CurseForgeTooltip}">
                             <Image Source="avares://CL.Avalonia/Assets/curseforge-logo-3499974474.webp" Width="20" Height="20" Opacity="{Binding SelectedSite, Converter={StaticResource SiteOpacityConverter}, ConverterParameter=CurseForge}" />
                         </Button>
                     </StackPanel>
@@ -201,9 +201,19 @@
                                      IsVisible="{Binding !IsLoading}"
                                      Foreground="{DynamicResource MainForegroundBrush}" Background="Transparent"
                                      BorderThickness="0" Margin="0,0,0,10">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem Border.ModpackResultBorder">
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="1" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem:focus-visible Border.ModpackResultBorder">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="controls:ModpackSearchResultViewModel">
-                                        <Border BorderThickness="1" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="8" Margin="0,0,0,5" Padding="10,5">
+                                        <Border Classes="ModpackResultBorder" BorderThickness="1" Background="{DynamicResource MainBackgroundBrushServer}" CornerRadius="8" Margin="0,0,0,5" Padding="10,5">
                                             <Grid ColumnDefinitions="Auto,*,Auto">
                                                 <Image Grid.Column="0" Source="{Binding Icon}" Height="24" Width="24" VerticalAlignment="Center" RenderOptions.BitmapInterpolationMode="HighQuality"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center" Margin="10,0" FontSize="12" FontFamily="{DynamicResource AppFontFamily}" Foreground="{DynamicResource MainForegroundBrush}" TextTrimming="CharacterEllipsis"/>

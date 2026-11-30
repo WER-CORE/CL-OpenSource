@@ -92,9 +92,19 @@
                                      ItemsSource="{Binding Worlds}" SelectedItem="{Binding SelectedWorld}"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                      Padding="0" Foreground="{DynamicResource MainForegroundBrush}">
+                                <ListBox.Styles>
+                                    <Style Selector="ListBoxItem Border.WorldCardBorder">
+                                        <Setter Property="BorderThickness" Value="2" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                    </Style>
+                                    <Style Selector="ListBoxItem:focus-visible Border.WorldCardBorder">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
+                                    </Style>
+                                </ListBox.Styles>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="6" Padding="10" Background="Transparent">
+                                        <Border Classes="WorldCardBorder" CornerRadius="6" Padding="10" Background="Transparent">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -150,7 +160,7 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Button Grid.Row="1" Command="{Binding CreateBackupCommand}" Height="45" Margin="0,0,0,20" Cursor="Hand" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MainForegroundBrush}" HorizontalAlignment="Stretch">
+                        <Button x:Name="CreateBackupBtn" Grid.Row="1" Command="{Binding CreateBackupCommand}" Height="45" Margin="0,0,0,20" Cursor="Hand" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource MainForegroundBrush}" HorizontalAlignment="Stretch">
                             <Button.Styles>
                                 <Style Selector="Button">
                                     <Setter Property="Template">
@@ -172,6 +182,10 @@
                                 </Style>
                                 <Style Selector="Button:pointerover /template/ Border#bdr">
                                     <Setter Property="Background" Value="#33FFFFFF"/>
+                                </Style>
+                                <Style Selector="Button:focus-visible /template/ Border#bdr">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+                                    <Setter Property="BorderThickness" Value="2"/>
                                 </Style>
                             </Button.Styles>
                         </Button>

@@ -1,32 +1,67 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using SDL3;
 
 namespace CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 
 public sealed class Sdl3GamepadBackend : IGamepadBackend
 {
-    private readonly Dictionary<uint, GamepadEntry> _openGamepads = new();
+    private const float CaptureAxisThreshold = 0.65f;
+
+    private readonly Dictionary<uint, DeviceEntry> _openDevices = new();
     private uint _activeDeviceId;
     private bool _ownsSubsystem;
     private bool _disposed;
 
-    private readonly struct GamepadEntry
+    private bool _isCapturingInput;
+    private bool _captureBaselineReady;
+    private GamepadButtonMask _captureBaselineButtons;
+    private bool[] _captureBaselineRawButtons = Array.Empty<bool>();
+    private byte[] _captureBaselineRawHats = Array.Empty<byte>();
+    private float[] _captureBaselineRawAxes = Array.Empty<float>();
+
+    private sealed class DeviceEntry
     {
-        public GamepadEntry(IntPtr handle, GamepadGlyphStyle glyphStyle)
+        public DeviceEntry(IntPtr handle, bool isRawJoystick, GamepadDeviceInfo info)
         {
             Handle = handle;
-            GlyphStyle = glyphStyle;
+            IsRawJoystick = isRawJoystick;
+            Info = info;
         }
 
         public IntPtr Handle { get; }
-        public GamepadGlyphStyle GlyphStyle { get; }
+        public bool IsRawJoystick { get; }
+        public GamepadDeviceInfo Info { get; }
     }
 
     public bool IsInitialized { get; private set; }
-    public bool HasConnectedDevices => _openGamepads.Count > 0;
+    public bool HasConnectedDevices => _openDevices.Count > 0;
     public string? LastError { get; private set; }
+    public GamepadMappingConfig? MappingConfig { get; set; }
+    public bool IsCapturingInput => _isCapturingInput;
+
+    public GamepadDeviceInfo? ActiveDevice =>
+        _activeDeviceId != 0 && _openDevices.TryGetValue(_activeDeviceId, out DeviceEntry? entry)
+            ? entry.Info
+            : null;
+
+    public event Action<GamepadDeviceInfo>? DeviceConnected;
+    public event Action<GamepadDeviceInfo>? DeviceDisconnected;
+    public event Action<GamepadInputBinding>? RawInputCaptured;
+
+    public void BeginInputCapture()
+    {
+        _isCapturingInput = true;
+        _captureBaselineReady = false;
+    }
+
+    public void CancelInputCapture()
+    {
+        _isCapturingInput = false;
+        _captureBaselineReady = false;
+    }
 
     public bool Initialize()
     {
@@ -37,10 +72,10 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
         {
             SDL.SetHint(SDL.Hints.JoystickAllowBackgroundEvents, "1");
 
-            if (!SDL.InitSubSystem(SDL.InitFlags.Gamepad))
+            if (!SDL.InitSubSystem(SDL.InitFlags.Gamepad | SDL.InitFlags.Joystick))
             {
                 LastError = SDL.GetError();
-                Debug.WriteLine($"[Gamepad][SDL3] InitSubSystem(Gamepad) FAILED: {LastError}");
+                Debug.WriteLine($"[Gamepad][SDL3] InitSubSystem(Gamepad|Joystick) FAILED: {LastError}");
                 return false;
             }
 
@@ -49,7 +84,8 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             LastError = null;
 
             SDL.UpdateGamepads();
-            int opened = ScanConnectedGamepads();
+            SDL.UpdateJoysticks();
+            int opened = ScanConnectedDevices();
             Debug.WriteLine($"[Gamepad][SDL3] Initialized ok=True, initialDevices={opened}");
 
             return true;
@@ -75,110 +111,365 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             switch ((SDL.EventType)ev.Type)
             {
                 case SDL.EventType.GamepadAdded:
-                    TryOpenGamepad(ev.GDevice.Which);
+                    TryOpenDevice(ev.GDevice.Which);
                     break;
 
                 case SDL.EventType.GamepadRemoved:
-                    CloseGamepadById(ev.GDevice.Which);
+                    CloseDeviceById(ev.GDevice.Which);
+                    break;
+
+                case SDL.EventType.JoystickAdded:
+                    TryOpenDevice(ev.JDevice.Which);
+                    break;
+
+                case SDL.EventType.JoystickRemoved:
+                    CloseDeviceById(ev.JDevice.Which);
                     break;
 
                 case SDL.EventType.GamepadButtonDown:
-                    if (_openGamepads.ContainsKey(ev.GButton.Which))
+                    if (_openDevices.ContainsKey(ev.GButton.Which))
                     {
                         _activeDeviceId = ev.GButton.Which;
                     }
                     break;
 
                 case SDL.EventType.GamepadAxisMotion:
-                    if (Math.Abs((int)ev.GAxis.Value) > 8192 && _openGamepads.ContainsKey(ev.GAxis.Which))
+                    if (Math.Abs((int)ev.GAxis.Value) > 8192 && _openDevices.ContainsKey(ev.GAxis.Which))
                     {
                         _activeDeviceId = ev.GAxis.Which;
+                    }
+                    break;
+
+                case SDL.EventType.JoystickButtonDown:
+                    if (_openDevices.ContainsKey(ev.JButton.Which))
+                    {
+                        _activeDeviceId = ev.JButton.Which;
+                    }
+                    break;
+
+                case SDL.EventType.JoystickHatMotion:
+                    if (ev.JHat.Value != 0 && _openDevices.ContainsKey(ev.JHat.Which))
+                    {
+                        _activeDeviceId = ev.JHat.Which;
+                    }
+                    break;
+
+                case SDL.EventType.JoystickAxisMotion:
+                    if (Math.Abs((int)ev.JAxis.Value) > 8192 && _openDevices.ContainsKey(ev.JAxis.Which))
+                    {
+                        _activeDeviceId = ev.JAxis.Which;
                     }
                     break;
             }
         }
 
         SDL.UpdateGamepads();
+        SDL.UpdateJoysticks();
 
-        if (_openGamepads.Count == 0)
+        if (_openDevices.Count == 0)
         {
-            ScanConnectedGamepads();
+            ScanConnectedDevices();
         }
 
-        if (_activeDeviceId == 0 || !_openGamepads.TryGetValue(_activeDeviceId, out GamepadEntry entry))
+        if (_activeDeviceId == 0 || !_openDevices.TryGetValue(_activeDeviceId, out DeviceEntry? entry))
         {
             snapshot = GamepadSnapshot.Disconnected;
             return;
         }
 
-        GamepadButtonMask buttons = GamepadButtonMask.None;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadUp)) buttons |= GamepadButtonMask.DpadUp;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadDown)) buttons |= GamepadButtonMask.DpadDown;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadLeft)) buttons |= GamepadButtonMask.DpadLeft;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadRight)) buttons |= GamepadButtonMask.DpadRight;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.South)) buttons |= GamepadButtonMask.South;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.East)) buttons |= GamepadButtonMask.East;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.LeftShoulder)) buttons |= GamepadButtonMask.LeftShoulder;
-        if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.RightShoulder)) buttons |= GamepadButtonMask.RightShoulder;
+        GamepadRawInputState rawState = ReadRawInputState(entry);
 
-        float leftX = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftX));
-        float leftY = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftY));
+        if (_isCapturingInput)
+        {
+            TryProcessInputCapture(entry, rawState);
+            snapshot = new GamepadSnapshot(
+                isConnected: true,
+                activeDeviceId: _activeDeviceId,
+                buttons: GamepadButtonMask.None,
+                leftStickX: 0f,
+                leftStickY: 0f,
+                glyphStyle: entry.Info.GlyphStyle,
+                rightStickX: 0f,
+                rightStickY: 0f,
+                deviceInfo: entry.Info);
+            return;
+        }
+
+        GamepadMappingConfig? config = MappingConfig;
+        GamepadProfile? profile = config?.FindProfile(entry.Info.Guid, entry.Info.Name);
+        float deadzone = config?.StickDeadzone ?? 0.25f;
+
+        var mapped = GamepadMappingEvaluator.ApplyProfile(in rawState, profile, deadzone);
 
         snapshot = new GamepadSnapshot(
             isConnected: true,
             activeDeviceId: _activeDeviceId,
-            buttons: buttons,
-            leftStickX: leftX,
-            leftStickY: leftY,
-            glyphStyle: entry.GlyphStyle);
+            buttons: mapped.Buttons,
+            leftStickX: mapped.LeftX,
+            leftStickY: mapped.LeftY,
+            glyphStyle: entry.Info.GlyphStyle,
+            rightStickX: mapped.RightX,
+            rightStickY: mapped.RightY,
+            deviceInfo: entry.Info);
     }
 
-    private int ScanConnectedGamepads()
+    private GamepadRawInputState ReadRawInputState(DeviceEntry entry)
     {
-        uint[]? ids = SDL.GetGamepads(out _);
-        if (ids == null || ids.Length == 0) return 0;
-
-        for (int i = 0; i < ids.Length; i++)
+        if (!entry.IsRawJoystick)
         {
-            TryOpenGamepad(ids[i]);
+            GamepadButtonMask buttons = GamepadButtonMask.None;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadUp)) buttons |= GamepadButtonMask.DpadUp;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadDown)) buttons |= GamepadButtonMask.DpadDown;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadLeft)) buttons |= GamepadButtonMask.DpadLeft;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.DPadRight)) buttons |= GamepadButtonMask.DpadRight;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.South)) buttons |= GamepadButtonMask.South;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.East)) buttons |= GamepadButtonMask.East;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.LeftShoulder)) buttons |= GamepadButtonMask.LeftShoulder;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.RightShoulder)) buttons |= GamepadButtonMask.RightShoulder;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.West)) buttons |= GamepadButtonMask.West;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.North)) buttons |= GamepadButtonMask.North;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.Start)) buttons |= GamepadButtonMask.Start;
+
+            float leftX = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftX));
+            float leftY = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftY));
+            float rightX = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.RightX));
+            float rightY = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.RightY));
+
+            return new GamepadRawInputState(
+                isRawJoystick: false,
+                standardButtons: buttons,
+                leftStickX: leftX,
+                leftStickY: leftY,
+                rightStickX: rightX,
+                rightStickY: rightY);
         }
-        return _openGamepads.Count;
+
+        int numButtons = Math.Max(0, SDL.GetNumJoystickButtons(entry.Handle));
+        bool[] rawButtons = new bool[numButtons];
+        for (int i = 0; i < numButtons; i++)
+        {
+            rawButtons[i] = SDL.GetJoystickButton(entry.Handle, i);
+        }
+
+        int numHats = Math.Max(0, SDL.GetNumJoystickHats(entry.Handle));
+        byte[] rawHats = new byte[numHats];
+        for (int i = 0; i < numHats; i++)
+        {
+            rawHats[i] = (byte)SDL.GetJoystickHat(entry.Handle, i);
+        }
+
+        int numAxes = Math.Max(0, SDL.GetNumJoystickAxes(entry.Handle));
+        float[] rawAxes = new float[numAxes];
+        for (int i = 0; i < numAxes; i++)
+        {
+            rawAxes[i] = NormalizeAxis(SDL.GetJoystickAxis(entry.Handle, i));
+        }
+
+        float lx = numAxes > 0 ? rawAxes[0] : 0f;
+        float ly = numAxes > 1 ? rawAxes[1] : 0f;
+        float rx = numAxes > 2 ? rawAxes[2] : 0f;
+        float ry = numAxes > 3 ? rawAxes[3] : 0f;
+
+        return new GamepadRawInputState(
+            isRawJoystick: true,
+            standardButtons: GamepadButtonMask.None,
+            leftStickX: lx,
+            leftStickY: ly,
+            rightStickX: rx,
+            rightStickY: ry,
+            rawButtons: rawButtons,
+            rawHats: rawHats,
+            rawAxes: rawAxes);
     }
 
-    private void TryOpenGamepad(uint instanceId)
+    private void TryProcessInputCapture(DeviceEntry entry, in GamepadRawInputState raw)
     {
-        if (instanceId == 0 || _openGamepads.ContainsKey(instanceId)) return;
-
-        IntPtr handle = SDL.OpenGamepad(instanceId);
-        if (handle == IntPtr.Zero)
+        if (!_captureBaselineReady)
         {
-            Debug.WriteLine($"[Gamepad][SDL3] OpenGamepad({instanceId}) failed: {SDL.GetError()}");
+            _captureBaselineReady = true;
+            _captureBaselineButtons = raw.StandardButtons;
+            _captureBaselineRawButtons = raw.RawButtons != null ? (bool[])raw.RawButtons.Clone() : Array.Empty<bool>();
+            _captureBaselineRawHats = raw.RawHats != null ? (byte[])raw.RawHats.Clone() : Array.Empty<byte>();
+            _captureBaselineRawAxes = raw.RawAxes != null ? (float[])raw.RawAxes.Clone() : Array.Empty<float>();
             return;
         }
 
-        GamepadGlyphStyle glyphStyle = DetectGlyphStyle(handle);
-        string? name = SDL.GetGamepadName(handle);
-        _openGamepads[instanceId] = new GamepadEntry(handle, glyphStyle);
+        GamepadInputBinding? captured = null;
 
+        if (!entry.IsRawJoystick)
+        {
+            GamepadButtonMask newlyPressed = raw.StandardButtons & ~_captureBaselineButtons;
+            if (newlyPressed != GamepadButtonMask.None)
+            {
+                int rawBits = (int)newlyPressed;
+                int lowestBit = rawBits & -rawBits;
+                captured = new GamepadInputBinding(GamepadInputBindingKind.GamepadButton, lowestBit);
+            }
+            _captureBaselineButtons = raw.StandardButtons;
+        }
+        else
+        {
+            if (raw.RawButtons != null)
+            {
+                for (int i = 0; i < raw.RawButtons.Length; i++)
+                {
+                    bool prev = i < _captureBaselineRawButtons.Length && _captureBaselineRawButtons[i];
+                    if (raw.RawButtons[i] && !prev)
+                    {
+                        captured = new GamepadInputBinding(GamepadInputBindingKind.RawButton, i);
+                        break;
+                    }
+                }
+                _captureBaselineRawButtons = (bool[])raw.RawButtons.Clone();
+            }
+
+            if (captured == null && raw.RawHats != null)
+            {
+                for (int i = 0; i < raw.RawHats.Length; i++)
+                {
+                    byte prev = i < _captureBaselineRawHats.Length ? _captureBaselineRawHats[i] : (byte)0;
+                    byte newlySet = (byte)(raw.RawHats[i] & ~prev);
+                    if (newlySet != 0)
+                    {
+                        byte dir = (newlySet & 1) != 0 ? (byte)1
+                            : (newlySet & 2) != 0 ? (byte)2
+                            : (newlySet & 4) != 0 ? (byte)4
+                            : (byte)8;
+                        captured = new GamepadInputBinding(
+                            GamepadInputBindingKind.RawHat,
+                            GamepadInputBinding.PackHatCode(i, dir));
+                        break;
+                    }
+                }
+                _captureBaselineRawHats = (byte[])raw.RawHats.Clone();
+            }
+
+            if (captured == null && raw.RawAxes != null)
+            {
+                for (int i = 0; i < raw.RawAxes.Length; i++)
+                {
+                    float prev = i < _captureBaselineRawAxes.Length ? _captureBaselineRawAxes[i] : 0f;
+                    float cur = raw.RawAxes[i];
+                    if (cur >= CaptureAxisThreshold && prev < CaptureAxisThreshold)
+                    {
+                        captured = new GamepadInputBinding(GamepadInputBindingKind.RawAxisPositive, i);
+                        break;
+                    }
+                    if (cur <= -CaptureAxisThreshold && prev > -CaptureAxisThreshold)
+                    {
+                        captured = new GamepadInputBinding(GamepadInputBindingKind.RawAxisNegative, i);
+                        break;
+                    }
+                }
+                _captureBaselineRawAxes = (float[])raw.RawAxes.Clone();
+            }
+        }
+
+        if (captured != null)
+        {
+            _isCapturingInput = false;
+            _captureBaselineReady = false;
+            RawInputCaptured?.Invoke(captured);
+        }
+    }
+
+    private int ScanConnectedDevices()
+    {
+        uint[]? joystickIds = SDL.GetJoysticks(out _);
+        if (joystickIds != null)
+        {
+            for (int i = 0; i < joystickIds.Length; i++)
+            {
+                TryOpenDevice(joystickIds[i]);
+            }
+        }
+
+        uint[]? gamepadIds = SDL.GetGamepads(out _);
+        if (gamepadIds != null)
+        {
+            for (int i = 0; i < gamepadIds.Length; i++)
+            {
+                TryOpenDevice(gamepadIds[i]);
+            }
+        }
+
+        return _openDevices.Count;
+    }
+
+    private void TryOpenDevice(uint instanceId)
+    {
+        if (instanceId == 0 || _openDevices.ContainsKey(instanceId)) return;
+
+        bool isGamepad = SDL.IsGamepad(instanceId);
+        if (isGamepad)
+        {
+            IntPtr handle = SDL.OpenGamepad(instanceId);
+            if (handle == IntPtr.Zero)
+            {
+                Debug.WriteLine($"[Gamepad][SDL3] OpenGamepad({instanceId}) failed: {SDL.GetError()}");
+                return;
+            }
+
+            string name = SDL.GetGamepadName(handle) ?? $"Gamepad #{instanceId}";
+            IntPtr joyHandle = SDL.GetGamepadJoystick(handle);
+            string guid = joyHandle != IntPtr.Zero ? ReadJoystickGuid(joyHandle) : string.Empty;
+            GamepadGlyphStyle glyphStyle = DetectGlyphStyle(handle, name, out bool isUnknown);
+
+            var info = new GamepadDeviceInfo(instanceId, name, guid, glyphStyle, isUnknown);
+            _openDevices[instanceId] = new DeviceEntry(handle, isRawJoystick: false, info);
+            if (_activeDeviceId == 0)
+            {
+                _activeDeviceId = instanceId;
+            }
+
+            Debug.WriteLine($"[Gamepad][SDL3] Opened Gamepad id={instanceId} name='{name}' guid='{guid}' glyph={glyphStyle} unknown={isUnknown}");
+            DeviceConnected?.Invoke(info);
+            return;
+        }
+
+        IntPtr joystick = SDL.OpenJoystick(instanceId);
+        if (joystick == IntPtr.Zero)
+        {
+            Debug.WriteLine($"[Gamepad][SDL3] OpenJoystick({instanceId}) failed: {SDL.GetError()}");
+            return;
+        }
+
+        string joyName = SDL.GetJoystickName(joystick) ?? $"Joystick #{instanceId}";
+        string joyGuid = ReadJoystickGuid(joystick);
+        var rawInfo = new GamepadDeviceInfo(instanceId, joyName, joyGuid, GamepadGlyphStyle.Generic, isUnknownGamepad: true);
+        _openDevices[instanceId] = new DeviceEntry(joystick, isRawJoystick: true, rawInfo);
         if (_activeDeviceId == 0)
         {
             _activeDeviceId = instanceId;
         }
 
-        Debug.WriteLine($"[Gamepad][SDL3] Opened id={instanceId} name='{name}' glyph={glyphStyle} active={_activeDeviceId}");
+        Debug.WriteLine($"[Gamepad][SDL3] Opened Raw Joystick id={instanceId} name='{joyName}' guid='{joyGuid}'");
+        DeviceConnected?.Invoke(rawInfo);
     }
 
-    private void CloseGamepadById(uint instanceId)
+    private void CloseDeviceById(uint instanceId)
     {
-        if (_openGamepads.Remove(instanceId, out GamepadEntry entry) && entry.Handle != IntPtr.Zero)
+        if (!_openDevices.Remove(instanceId, out DeviceEntry? entry))
         {
-            SDL.CloseGamepad(entry.Handle);
+            return;
+        }
+
+        if (entry.Handle != IntPtr.Zero)
+        {
+            if (entry.IsRawJoystick)
+            {
+                SDL.CloseJoystick(entry.Handle);
+            }
+            else
+            {
+                SDL.CloseGamepad(entry.Handle);
+            }
         }
 
         if (_activeDeviceId == instanceId)
         {
             _activeDeviceId = 0;
-            foreach (uint remainingId in _openGamepads.Keys)
+            foreach (uint remainingId in _openDevices.Keys)
             {
                 _activeDeviceId = remainingId;
                 break;
@@ -186,17 +477,71 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
         }
 
         Debug.WriteLine($"[Gamepad][SDL3] Removed id={instanceId} newActive={_activeDeviceId}");
+        DeviceDisconnected?.Invoke(entry.Info);
     }
 
-    private static GamepadGlyphStyle DetectGlyphStyle(IntPtr handle)
+    private static string ReadJoystickGuid(IntPtr joystickHandle)
     {
-        return SDL.GetGamepadButtonLabel(handle, SDL.GamepadButton.South) switch
+        try
         {
-            SDL.GamepadButtonLabel.A => GamepadGlyphStyle.Xbox,
-            SDL.GamepadButtonLabel.B => GamepadGlyphStyle.Nintendo,
-            SDL.GamepadButtonLabel.Cross => GamepadGlyphStyle.PlayStation,
-            _ => GamepadGlyphStyle.Unknown
-        };
+            SDL.GUID guid = SDL.GetJoystickGUID(joystickHandle);
+            ReadOnlySpan<byte> bytes = MemoryMarshal.AsBytes(MemoryMarshal.CreateReadOnlySpan(ref guid, 1));
+            return Convert.ToHexString(bytes).ToLowerInvariant();
+        }
+        catch
+        {
+            return string.Empty;
+        }
+    }
+
+    private static GamepadGlyphStyle DetectGlyphStyle(IntPtr handle, string? deviceName, out bool isUnknownGamepad)
+    {
+        SDL.GamepadType gamepadType = SDL.GetGamepadType(handle);
+        switch (gamepadType)
+        {
+            case SDL.GamepadType.PS3:
+            case SDL.GamepadType.PS4:
+            case SDL.GamepadType.PS5:
+                isUnknownGamepad = false;
+                return GamepadGlyphStyle.PlayStation;
+
+            case SDL.GamepadType.NintendoSwitchPro:
+            case SDL.GamepadType.NintendoSwitchJoyconLeft:
+            case SDL.GamepadType.NintendoSwitchJoyconRight:
+            case SDL.GamepadType.NintendoSwitchJoyconPair:
+                isUnknownGamepad = false;
+                return GamepadGlyphStyle.Nintendo;
+
+            case SDL.GamepadType.Xbox360:
+            case SDL.GamepadType.XboxOne:
+                isUnknownGamepad = false;
+                return GamepadGlyphStyle.Xbox;
+
+            default:
+                GamepadGlyphStyle byName = GamepadGlyphMapper.MapDeviceNameFallback(deviceName);
+                if (byName != GamepadGlyphStyle.Xbox)
+                {
+                    isUnknownGamepad = false;
+                    return byName;
+                }
+
+                SDL.GamepadButtonLabel southLabel = SDL.GetGamepadButtonLabel(handle, SDL.GamepadButton.South);
+                switch (southLabel)
+                {
+                    case SDL.GamepadButtonLabel.Cross:
+                        isUnknownGamepad = false;
+                        return GamepadGlyphStyle.PlayStation;
+                    case SDL.GamepadButtonLabel.B:
+                        isUnknownGamepad = false;
+                        return GamepadGlyphStyle.Nintendo;
+                    case SDL.GamepadButtonLabel.A:
+                        isUnknownGamepad = false;
+                        return GamepadGlyphStyle.Xbox;
+                    default:
+                        isUnknownGamepad = gamepadType == SDL.GamepadType.Unknown;
+                        return isUnknownGamepad ? GamepadGlyphStyle.Generic : GamepadGlyphStyle.Xbox;
+                }
+        }
     }
 
     private static float NormalizeAxis(short rawValue)
@@ -209,14 +554,21 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
         if (_disposed) return;
         _disposed = true;
 
-        foreach (GamepadEntry entry in _openGamepads.Values)
+        foreach (DeviceEntry entry in _openDevices.Values)
         {
             if (entry.Handle != IntPtr.Zero)
             {
-                SDL.CloseGamepad(entry.Handle);
+                if (entry.IsRawJoystick)
+                {
+                    SDL.CloseJoystick(entry.Handle);
+                }
+                else
+                {
+                    SDL.CloseGamepad(entry.Handle);
+                }
             }
         }
-        _openGamepads.Clear();
+        _openDevices.Clear();
         _activeDeviceId = 0;
 
         if (_ownsSubsystem)
@@ -225,7 +577,7 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             IsInitialized = false;
             try
             {
-                SDL.QuitSubSystem(SDL.InitFlags.Gamepad);
+                SDL.QuitSubSystem(SDL.InitFlags.Gamepad | SDL.InitFlags.Joystick);
                 SDL.Quit();
                 Debug.WriteLine("[Gamepad][SDL3] Disposed and quit SDL3");
             }

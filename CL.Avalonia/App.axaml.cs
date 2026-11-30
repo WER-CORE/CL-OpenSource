@@ -74,6 +74,7 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             desktop.ShutdownRequested += (_, _) => ShutdownGamepadService();
             desktop.Exit += (_, _) => ShutdownGamepadService();
+            RegisterGlobalVirtualizedListRefreshHandlers();
 
             desktop.MainWindow = new LoadScreenWindow
             {
@@ -93,6 +94,64 @@ public partial class App : Application
         catch
         {
         }
+    }
+
+    private readonly System.Collections.Generic.HashSet<ListBox> _pendingListBoxRefreshes = new();
+
+    private void RegisterGlobalVirtualizedListRefreshHandlers()
+    {
+        try
+        {
+            Control.SizeChangedEvent.AddClassHandler<ListBox>((listBox, _) =>
+            {
+                ScheduleVirtualizedListBoxRefresh(listBox);
+            });
+
+            Window.WindowStateProperty.Changed.AddClassHandler<Window>((window, _) =>
+            {
+                global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                {
+                    if (!window.IsVisible) return;
+                    foreach (Visual desc in window.GetVisualDescendants())
+                    {
+                        if (desc is ListBox lb)
+                        {
+                            ScheduleVirtualizedListBoxRefresh(lb);
+                        }
+                    }
+                }, global::Avalonia.Threading.DispatcherPriority.Loaded);
+            });
+        }
+        catch
+        {
+        }
+    }
+
+    private void ScheduleVirtualizedListBoxRefresh(ListBox listBox)
+    {
+        if (!_pendingListBoxRefreshes.Add(listBox))
+        {
+            return;
+        }
+
+        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+        {
+            _pendingListBoxRefreshes.Remove(listBox);
+            if (!listBox.IsVisible || !listBox.IsAttachedToVisualTree()) return;
+            if (listBox.ItemsPanelRoot is not VirtualizingStackPanel vsp) return;
+
+            vsp.InvalidateMeasure();
+            vsp.InvalidateArrange();
+            listBox.InvalidateMeasure();
+            listBox.InvalidateArrange();
+
+            if (listBox.FindDescendantOfType<ScrollViewer>() is { } sv)
+            {
+                sv.InvalidateMeasure();
+                sv.InvalidateArrange();
+                sv.InvalidateVisual();
+            }
+        }, global::Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void RegisterGlobalSoundHandlers()

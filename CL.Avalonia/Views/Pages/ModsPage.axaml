@@ -139,12 +139,18 @@
                             <StackPanel Orientation="Vertical">
 
                                 <StackPanel.Styles>
-                                    <Style Selector="StackPanel.MenuItemPanel">
-                                        <Setter Property="Orientation" Value="Horizontal" />
+                                    <Style Selector="Border.MenuItemPanel">
                                         <Setter Property="Height" Value="40" />
                                         <Setter Property="Cursor" Value="Hand" />
                                         <Setter Property="Background" Value="Transparent" />
+                                        <Setter Property="BorderThickness" Value="2" />
+                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                        <Setter Property="CornerRadius" Value="8" />
                                         <Setter Property="Margin" Value="0,2" />
+                                    </Style>
+                                    <Style Selector="Border.MenuItemPanel:focus-visible">
+                                        <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                     </Style>
                                     <Style Selector="Image.MenuIcon">
                                         <Setter Property="Width" Value="20" />
@@ -179,19 +185,23 @@
                                     </Border>
 
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
-                                        <StackPanel Tag="Modrinth" Classes="MenuItemPanel"
-                                            PointerPressed="OnModProviderClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/1200-818013157 1.webp" Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtModrinth" Text="Modrinth"
-                                               Classes="MenuText" />
-                                        </StackPanel>
-                                        <StackPanel Tag="CurseForge" Classes="MenuItemPanel"
-                                            PointerPressed="OnModProviderClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/curseforge-logo-3499974474.webp"
-                                           Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtCurseForge" Text="CurseForge"
-                                               Classes="MenuText" />
-                                        </StackPanel>
+                                        <Border Tag="Modrinth" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnModProviderKeyDown" PointerPressed="OnModProviderClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/1200-818013157 1.webp" Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtModrinth" Text="Modrinth"
+                                                   Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Tag="CurseForge" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnModProviderKeyDown" PointerPressed="OnModProviderClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/curseforge-logo-3499974474.webp"
+                                               Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtCurseForge" Text="CurseForge"
+                                                   Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Grid>
 
@@ -213,27 +223,35 @@
                                     </Border>
 
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
-                                        <StackPanel Tag="Fabric" Classes="MenuItemPanel"
-                                            PointerPressed="OnLoaderTypeClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/fabric.webp" Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtFabric" Text="Fabric" Classes="MenuText" />
-                                        </StackPanel>
-                                        <StackPanel Tag="Forge" Classes="MenuItemPanel"
-                                            PointerPressed="OnLoaderTypeClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/ForgeIcon.jpg" Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtForge" Text="Forge" Classes="MenuText" />
-                                        </StackPanel>
-                                        <StackPanel Tag="Quilt" Classes="MenuItemPanel"
-                                            PointerPressed="OnLoaderTypeClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/images.webp" Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtQuilt" Text="Quilt" Classes="MenuText" />
-                                        </StackPanel>
-                                        <StackPanel Tag="NeoForge" Classes="MenuItemPanel"
-                                            PointerPressed="OnLoaderTypeClicked">
-                                            <Image Source="avares://CL.Avalonia/Assets/IconNeoForge.webp" Classes="MenuIcon" />
-                                            <TextBlock x:Name="Loc_TxtNeoForge" Text="NeoForge"
-                                               Classes="MenuText" />
-                                        </StackPanel>
+                                        <Border Tag="Fabric" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnLoaderTypeKeyDown" PointerPressed="OnLoaderTypeClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/fabric.webp" Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtFabric" Text="Fabric" Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Tag="Forge" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnLoaderTypeKeyDown" PointerPressed="OnLoaderTypeClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/ForgeIcon.jpg" Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtForge" Text="Forge" Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Tag="Quilt" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnLoaderTypeKeyDown" PointerPressed="OnLoaderTypeClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/images.webp" Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtQuilt" Text="Quilt" Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Tag="NeoForge" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnLoaderTypeKeyDown" PointerPressed="OnLoaderTypeClicked">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Image Source="avares://CL.Avalonia/Assets/IconNeoForge.webp" Classes="MenuIcon" />
+                                                <TextBlock x:Name="Loc_TxtNeoForge" Text="NeoForge"
+                                                   Classes="MenuText" />
+                                            </StackPanel>
+                                        </Border>
                                     </StackPanel>
                                 </Grid>
 
@@ -255,13 +273,13 @@
                                     </Border>
 
                                     <StackPanel VerticalAlignment="Top" Margin="0,4,0,0">
-                                        <Border Height="40" Cursor="Hand" Background="Transparent"
-                                        PointerPressed="ModsDowloadTypeTXT_MouseDown">
+                                        <Border Tag="Collection" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnModTargetModeKeyDown" PointerPressed="ModsDowloadTypeTXT_MouseDown">
                                             <TextBlock x:Name="Loc_ModeModpack" Text="У збірку"
                                                Classes="MenuText" HorizontalAlignment="Center" />
                                         </Border>
-                                        <Border Height="40" Cursor="Hand" Background="Transparent"
-                                        PointerPressed="ModsManegerTypeTXT_MouseDown">
+                                        <Border Tag="Standard" Classes="MenuItemPanel" Focusable="True"
+                                                KeyDown="OnModTargetModeKeyDown" PointerPressed="ModsManegerTypeTXT_MouseDown">
                                             <TextBlock x:Name="Loc_ModeSeparate" Text="Окремо"
                                                Classes="MenuText" HorizontalAlignment="Center" />
                                         </Border>
@@ -309,6 +327,13 @@
                                             <Style Selector="Grid#CategoriesGrid Border">
                                                 <Setter Property="Background" Value="Transparent" />
                                                 <Setter Property="Cursor" Value="Hand" />
+                                                <Setter Property="BorderThickness" Value="2" />
+                                                <Setter Property="BorderBrush" Value="Transparent" />
+                                                <Setter Property="CornerRadius" Value="8" />
+                                            </Style>
+                                            <Style Selector="Grid#CategoriesGrid Border:focus-visible">
+                                                <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                                <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                             </Style>
                                         </Grid.Styles>
 
@@ -320,19 +345,19 @@
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Grid.Column="0" Tag="0" PointerPressed="OnModCategoryClicked">
+                                        <Border Grid.Column="0" Tag="0" Focusable="True" KeyDown="OnModCategoryKeyDown" PointerPressed="OnModCategoryClicked">
                                             <TextBlock x:Name="ModsTXT" Text="Моди" />
                                         </Border>
-                                        <Border Grid.Column="1" Tag="1" PointerPressed="OnModCategoryClicked">
+                                        <Border Grid.Column="1" Tag="1" Focusable="True" KeyDown="OnModCategoryKeyDown" PointerPressed="OnModCategoryClicked">
                                             <TextBlock x:Name="ShardTXT" Text="Шейдери" />
                                         </Border>
-                                        <Border Grid.Column="2" Tag="2" PointerPressed="OnModCategoryClicked">
+                                        <Border Grid.Column="2" Tag="2" Focusable="True" KeyDown="OnModCategoryKeyDown" PointerPressed="OnModCategoryClicked">
                                             <TextBlock x:Name="ResourcePackTXT" Text="Ресурспаки" />
                                         </Border>
-                                        <Border Grid.Column="3" Tag="3" PointerPressed="OnModCategoryClicked">
+                                        <Border Grid.Column="3" Tag="3" Focusable="True" KeyDown="OnModCategoryKeyDown" PointerPressed="OnModCategoryClicked">
                                             <TextBlock x:Name="MapsTXT" Text="Мапи" />
                                         </Border>
-                                        <Border Grid.Column="4" Tag="4" PointerPressed="OnModCategoryClicked">
+                                        <Border Grid.Column="4" Tag="4" Focusable="True" KeyDown="OnModCategoryKeyDown" PointerPressed="OnModCategoryClicked">
                                             <TextBlock x:Name="DataPacksTXT" Text="Датапаки" />
                                         </Border>
                                     </Grid>
@@ -357,6 +382,7 @@
                             <Border Grid.Row="2" Background="{x:Null}" CornerRadius="8" ClipToBounds="True">
                                 <Grid>
                                     <ListBox x:Name="ModsDowloadList"
+                                      Focusable="False"
                                       Background="Transparent"
                                       BorderThickness="0"
                                       ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -365,6 +391,7 @@
                                       ItemsSource="{Binding ModCards}">
                                         <ListBox.Styles>
                                             <Style Selector="ListBoxItem">
+                                                <Setter Property="Focusable" Value="False" />
                                                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                                 <Setter Property="Padding" Value="0" />
                                                 <Setter Property="Margin" Value="0,4" />

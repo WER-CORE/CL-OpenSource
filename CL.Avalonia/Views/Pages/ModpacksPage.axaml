@@ -10,6 +10,21 @@
              mc:Ignorable="d" d:DesignWidth="960" d:DesignHeight="540"
              x:Class="CL_CLegendary_Launcher_.Avalonia.Views.Pages.ModPacksPage"
              x:CompileBindings="False">
+    <UserControl.Styles>
+        <Style Selector="Border.modpack-action-btn">
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Focusable" Value="True" />
+        </Style>
+        <Style Selector="Border.modpack-action-btn:pointerover">
+            <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+        </Style>
+        <Style Selector="Border.modpack-action-btn:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+        </Style>
+    </UserControl.Styles>
     <Grid ClipToBounds="True">
         <Grid x:Name="ListModsBuild"
               Background="Transparent" IsVisible="True" ClipToBounds="True">
@@ -91,11 +106,14 @@
                                 CornerRadius="8" />
 
                                 <Border x:Name="ImportModPacks"
+                                Classes="modpack-action-btn"
                                 Grid.Column="0"
-                                BorderThickness="1"
                                 Background="{DynamicResource MainBackgroundButton}"
                                 CornerRadius="12"
                                 Cursor="Hand"
+                                Focusable="True"
+                                Tag="Import"
+                                KeyDown="ModpackAction_KeyDown"
                                 ToolTip.Tip="Натисніть, щоб імпортувати мод-пак збірки"
                                 PointerPressed="ImportTXT_MouseDown">
 
@@ -115,11 +133,14 @@
                                 </Border>
 
                                 <Border x:Name="DowloadModPacks"
+                                Classes="modpack-action-btn"
                                 Grid.Column="2"
-                                BorderThickness="1"
                                 Background="{DynamicResource MainBackgroundButton}"
                                 CornerRadius="12"
                                 Cursor="Hand"
+                                Focusable="True"
+                                Tag="Create"
+                                KeyDown="ModpackAction_KeyDown"
                                 ToolTip.Tip="Натисніть, щоб створити власну мод-пак збірку"
                                 PointerPressed="DowloadModPacks_MouseDown">
 
@@ -163,6 +184,7 @@
                                         <Setter Property="Background" Value="Transparent" />
                                     </Style>
                                     <Style Selector="ListBoxItem">
+                                        <Setter Property="Focusable" Value="False" />
                                         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                                         <Setter Property="Padding" Value="0" />
                                         <Setter Property="Margin" Value="0,6" />

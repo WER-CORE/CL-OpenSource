@@ -13,6 +13,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CL.Core.Models;
 using CL.Core.Services;
+using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.Services;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels.Pages;
 
@@ -32,14 +33,19 @@ public partial class ModsPage : UserControl
     private ModsPageViewModel? _boundVm;
     private ModsPageViewModel ViewModel => (DataContext as ModsPageViewModel)!;
     private int _currentCategoryIndex;
+    private readonly FocusScopeTrap? _focusScopeTrap;
+    private readonly GamepadNavigationRouter? _gamepadRouter;
 
     public ModsPage()
     {
         InitializeComponent();
 
+        var sp = (Application.Current as App)?.ServiceProvider;
+        _focusScopeTrap = sp?.GetService(typeof(FocusScopeTrap)) as FocusScopeTrap;
+        _gamepadRouter = sp?.GetService(typeof(GamepadNavigationRouter)) as GamepadNavigationRouter;
+
         if (DataContext is not ModsPageViewModel)
         {
-            var sp = (Application.Current as App)?.ServiceProvider;
             DataContext = sp?.GetService(typeof(ModsPageViewModel)) as ModsPageViewModel ?? new ModsPageViewModel();
         }
 
@@ -220,12 +226,18 @@ public partial class ModsPage : UserControl
     {
         if (_boundVm == null) return;
 
+        IInputElement? returnFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         AvaloniaSoundService.Click();
         AvaloniaAnimationService.FadeIn(GirdModsDowload, 0.2);
         AvaloniaAnimationService.AnimatePageTransition(MenuInstaller);
 
         CollectionListBorder.IsVisible = _boundVm.IsCollectionMode;
         VersionVanilBorder.IsVisible = _boundVm.IsStandardMode;
+
+        _focusScopeTrap?.PushScope(MenuInstaller, returnFocusTo: returnFocus, onBack: CloseInstallerMenu);
+        Dispatcher.UIThread.Post(() =>
+            _gamepadRouter?.FocusFirstInScope(MenuInstaller, TopLevel.GetTopLevel(this)),
+            DispatcherPriority.Loaded);
 
         bool ready = await _boundVm.PrepareModInstallerAsync(mod);
         if (!ready)
@@ -236,6 +248,7 @@ public partial class ModsPage : UserControl
 
     private void CloseInstallerMenu()
     {
+        _focusScopeTrap?.PopScope(MenuInstaller);
         AvaloniaAnimationService.FadeOut(GirdModsDowload, 0.2);
         AvaloniaAnimationService.AnimatePageTransitionExit(MenuInstaller);
     }
@@ -282,13 +295,10 @@ public partial class ModsPage : UserControl
 
         if (_boundVm.IsStandardMode)
         {
-            var topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null) return;
-
-            var folders = await topLevel.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+            var folders = await StorageDialogHelper.OpenFolderPickerAsync(new FolderPickerOpenOptions
             {
                 Title = LocalizationManager.GetString("Mods.SelectFolder", "Виберіть папку для завантаження")
-            });
+            }, TopLevel.GetTopLevel(this) as Window);
 
             if (folders is { Count: > 0 })
                 customFolder = folders[0].Path.LocalPath;
@@ -367,6 +377,38 @@ public partial class ModsPage : UserControl
             AvaloniaAnimationService.AnimateVerticalIndicator(PanelSelectNowVersionType, targetPos);
             _boundVm?.SetLoader(loaderType);
         }
+    }
+
+    public void OnModCategoryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+        OnModCategoryClicked(sender, null!);
+    }
+
+    public void OnModProviderKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+        OnModProviderClicked(sender, null!);
+    }
+
+    public void OnLoaderTypeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+        OnLoaderTypeClicked(sender, null!);
+    }
+
+    public void OnModTargetModeKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        if (sender is not Control { Tag: string mode }) return;
+        e.Handled = true;
+        if (mode == "Collection")
+            ModsDowloadTypeTXT_MouseDown(sender, null!);
+        else
+            ModsManegerTypeTXT_MouseDown(sender, null!);
     }
 
     public void ModsDowloadTypeTXT_MouseDown(object? sender, PointerPressedEventArgs e)
