@@ -12,12 +12,13 @@ namespace CL.Core.Tests
         [Fact]
         public async Task RestoreWorldBackupAsync_WhenMovingCurrentWorldFails_PreservesExistingFiles()
         {
-            string root = Path.Combine(Path.GetTempPath(), $"cl-world-restore-{Guid.NewGuid():N}");
-            // The world name fits in a directory entry, but adding the _OLD_ suffix and ticks does not.
-            string worldName = new string('w', 240);
+            string root = Directory.CreateTempSubdirectory("cl-world-restore-").FullName;
+            const string worldName = "test-world";
+            var restoreTime = new DateTime(2026, 1, 1);
             string savesFolder = Path.Combine(root, "saves");
             string worldFolder = Path.Combine(savesFolder, worldName);
             string backupFolder = Path.Combine(root, "backups", worldName + "_1");
+            string occupiedFolder = Path.Combine(savesFolder, $"{worldName}_OLD_{restoreTime.Ticks}");
 
             try
             {
@@ -25,6 +26,9 @@ namespace CL.Core.Tests
                 Directory.CreateDirectory(backupFolder);
                 string levelPath = Path.Combine(worldFolder, "level.dat");
                 await File.WriteAllTextAsync(levelPath, "current world");
+                Directory.CreateDirectory(occupiedFolder);
+                string occupiedFile = Path.Combine(occupiedFolder, "level.dat");
+                await File.WriteAllTextAsync(occupiedFile, "another world");
 
                 string backupPath = Path.Combine(backupFolder, "backup.zip");
                 using (var archive = ZipFile.Open(backupPath, ZipArchiveMode.Create))
@@ -33,11 +37,12 @@ namespace CL.Core.Tests
                     writer.Write("backup world");
                 }
 
-                await Assert.ThrowsAsync<IOException>(() =>
-                    WorldBackupService.RestoreWorldBackupAsync(backupPath, savesFolder));
+                var error = await Assert.ThrowsAsync<IOException>(() =>
+                    WorldBackupService.RestoreWorldBackupAsync(backupPath, savesFolder, restoreTime));
 
-                Assert.True(File.Exists(levelPath));
+                Assert.IsAssignableFrom<IOException>(error.InnerException);
                 Assert.Equal("current world", await File.ReadAllTextAsync(levelPath));
+                Assert.Equal("another world", await File.ReadAllTextAsync(occupiedFile));
             }
             finally
             {

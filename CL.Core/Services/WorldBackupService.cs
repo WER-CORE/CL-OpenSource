@@ -243,7 +243,10 @@ namespace CL.Core.Services
 
             return list.OrderByDescending(x => x.CreationTime).ToList();
         }
-        public static async Task RestoreWorldBackupAsync(string zipPath, string savesFolderPath)
+        public static Task RestoreWorldBackupAsync(string zipPath, string savesFolderPath) =>
+            RestoreWorldBackupAsync(zipPath, savesFolderPath, restoreTime: null);
+
+        internal static async Task RestoreWorldBackupAsync(string zipPath, string savesFolderPath, DateTime? restoreTime)
         {
             await Task.Run(() =>
             {
@@ -259,7 +262,7 @@ namespace CL.Core.Services
                 string originalID = (lastUnderscore > 0) ? parentFolderName.Substring(lastUnderscore + 1) : null;
 
                 string targetWorldPath = Path.Combine(savesFolderPath, realWorldName);
-                string trashPath = Path.Combine(savesFolderPath, $"{realWorldName}_OLD_{DateTime.Now.Ticks}");
+                string trashPath = Path.Combine(savesFolderPath, $"{realWorldName}_OLD_{(restoreTime ?? DateTime.Now).Ticks}");
 
                 if (Directory.Exists(targetWorldPath))
                 {
