@@ -261,20 +261,20 @@ namespace CL.Core.Services
                 string targetWorldPath = Path.Combine(savesFolderPath, realWorldName);
                 string trashPath = Path.Combine(savesFolderPath, $"{realWorldName}_OLD_{DateTime.Now.Ticks}");
 
+                if (Directory.Exists(targetWorldPath))
+                {
+                    try
+                    {
+                        Directory.Move(targetWorldPath, trashPath);
+                    }
+                    catch (IOException ex)
+                    {
+                        throw new IOException(LocalizationManager.GetString("Backups.WorldRestoreLockError", "Не можу замінити файли світу. Можливо, гра ще запущена? Закрийте Minecraft."), ex);
+                    }
+                }
+
                 try
                 {
-                    if (Directory.Exists(targetWorldPath))
-                    {
-                        try
-                        {
-                            Directory.Move(targetWorldPath, trashPath);
-                        }
-                        catch (IOException)
-                        {
-                            throw new IOException(LocalizationManager.GetString("Backups.WorldRestoreLockError", "Не можу замінити файли світу. Можливо, гра ще запущена? Закрийте Minecraft."));
-                        }
-                    }
-
                     Directory.CreateDirectory(targetWorldPath);
                     ZipFile.ExtractToDirectory(zipPath, targetWorldPath);
 
