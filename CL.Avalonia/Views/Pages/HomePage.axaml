@@ -508,7 +508,7 @@
 
 				<Grid x:Name="SelectVersionTypeGird"
                       HorizontalAlignment="Left"
-                      VerticalAlignment="Bottom" Margin="50,0,0,15" Height="160" IsVisible="False">
+                      VerticalAlignment="Bottom" Margin="50,0,0,15" Height="190" IsVisible="False">
 
 					<Border x:Name="SelectVersionType"
                             BorderThickness="1"
@@ -583,6 +583,21 @@
 							</Grid>
 						</Border>
 
+						<Border x:Name="SelectVersionBabric" Classes="footer-scale-btn"
+                                BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="9"
+                                Background="{DynamicResource MainBackgroundBrushServer}"
+                                Width="145" Height="40" Margin="0,0,0,6" Cursor="Hand"
+                                PointerPressed="SelectVersionBabric_PointerPressed">
+							<Grid>
+								<Image x:Name="IconSelectBabric" Source="/Assets/CustomVersion.webp" Stretch="Uniform"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center" Height="28" Width="30" Margin="4,0,0,0" />
+								<TextBlock Text="Babric" Foreground="{DynamicResource MainForegroundBrush}"
+                                           FontSize="14" Margin="38,2,0,0" />
+								<TextBlock Text="Beta 1.7.3" Foreground="{DynamicResource MainForegroundBrush}"
+                                           FontSize="10" Margin="38,0,0,6" VerticalAlignment="Bottom" />
+							</Grid>
+						</Border>
+
 						<Border x:Name="SelectVersionRedirect" Classes="footer-scale-btn"
                                 BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="9"
                                 Background="{DynamicResource MainBackgroundBrushServer}"
@@ -598,7 +613,7 @@
                                            FontFamily="{DynamicResource AppFontFamily}" FontWeight="Bold"
                                            HorizontalAlignment="Left" VerticalAlignment="Top"
                                            FontSize="12" Foreground="{DynamicResource MainForegroundBrush}" Margin="38,4,0,0" />
-								<TextBlock x:Name="Loc_ForgeFabricTxt" Text="Forge / Fabric"
+								<TextBlock x:Name="Loc_ForgeFabricTxt" Text="Forge / Fabric / Babric"
                                            FontFamily="{DynamicResource AppFontFamily}" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                                            FontSize="10" Opacity="0.8"
                                            Foreground="{DynamicResource MainForegroundBrush}" Margin="38,0,0,6" />
@@ -736,6 +751,17 @@
 							</Grid>
 						</Grid>
 					</Grid>
+				</Border>
+				<Border x:Name="SelectBabricLoader" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                        Width="270" Height="102" Margin="215,0,0,2" Padding="12"
+                        CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        Background="{DynamicResource MainBackgroundBrushServer}" IsVisible="False">
+					<StackPanel Spacing="8">
+						<TextBlock Text="{Binding BabricLoaderLabel}" Foreground="{DynamicResource MainForegroundBrush}" />
+						<ComboBox ItemsSource="{Binding BabricLoaderVersions}" SelectedItem="{Binding SelectedBabricLoaderVersion}"
+                                  HorizontalAlignment="Stretch" AutomationProperties.Name="Babric" />
+						<ProgressBar Height="2" IsIndeterminate="True" IsVisible="{Binding IsLoadingBabricVersions}" />
+					</StackPanel>
 				</Border>
 			</Grid>
 		</Grid>

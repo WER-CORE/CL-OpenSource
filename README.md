@@ -30,7 +30,7 @@
 - **Версії Minecraft.** Встановлення та запуск підтримуваних версій гри.
 - **Історичні версії.** Pre-Classic, Classic, Indev, Infdev, Alpha та Beta — завдяки інтеграції з [BetaCraft](https://betacraft.uk/). Доступність і коректність запуску окремих збірок залежить від Java, операційної системи та сумісності старих компонентів.
 - **Моди та контент.** Пошук і завантаження через [Modrinth](https://modrinth.com/) і [CurseForge](https://www.curseforge.com/minecraft).
-- **Завантажувачі модів.** Підтримка Forge, Fabric, Quilt, NeoForge, OptiFine та LiteLoader у відповідних сценаріях і версіях.
+- **Завантажувачі модів.** Підтримка Forge, Fabric, Quilt, NeoForge, OptiFine, LiteLoader і [Babric](https://babric.github.io/) для Minecraft Beta 1.7.3. Babric доступний у селекторі версій, менеджері збірок і фільтрі модів. Після першого встановлення збірку можна запускати офлайн.
 - **Облікові записи.** Підтримувані способи авторизації, зокрема Microsoft і LittleSkin.
 - **Збірки Minecraft.** Інструменти для роботи з модпаками та їхнім вмістом.
 - **Налаштування.** Параметри запуску та інтерфейсу лаунчера.
@@ -129,7 +129,7 @@ Clegendary Launcher використовує сторонні бібліотек
 
 - **BetaCraft** — особлива подяка [команді BetaCraft](https://betacraft.uk/) ([GitHub](https://github.com/betacraftuk)) за збереження історичних версій Minecraft, створення архіву та інструментів, які допомагають запускати ранні збірки гри. Саме завдяки інтеграції з BetaCraft у Clegendary Launcher з'явилася підтримка історичних версій. Clegendary Launcher — незалежний проєкт і не є офіційним продуктом BetaCraft.
 - **Modrinth і CurseForge** — платформи поширення модифікацій і контенту Minecraft.
-- **Forge, Fabric, Quilt, NeoForge, OptiFine і LiteLoader** — екосистема завантажувачів і модифікацій.
+- **Forge, Fabric, Quilt, NeoForge, OptiFine, LiteLoader і Babric** — екосистема завантажувачів і модифікацій.
 - **LittleSkin** — сервіс, інтегрований у підтримувані сценарії авторизації.
 - **Google Fonts, Material Icons і Fluent System Icons** — джерела іконографіки та графічних ресурсів.
 

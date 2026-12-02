@@ -356,14 +356,7 @@ public partial class ModsPage : UserControl
         {
             AvaloniaSoundService.Click();
             AvaloniaAnimationService.AnimatePressBounce(element);
-            double targetPos = loaderType switch
-            {
-                "Fabric" => 0,
-                "Forge" => 45,
-                "Quilt" => 85,
-                "NeoForge" => 130,
-                _ => 0
-            };
+            double targetPos = Math.Max(0, element.Bounds.Y - 2);
             AvaloniaAnimationService.AnimateVerticalIndicator(PanelSelectNowVersionType, targetPos);
             _boundVm?.SetLoader(loaderType);
         }

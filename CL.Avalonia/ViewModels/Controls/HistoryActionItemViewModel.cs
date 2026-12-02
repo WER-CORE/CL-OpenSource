@@ -11,6 +11,7 @@ public partial class HistoryActionItemViewModel : ObservableObject
     private readonly Action<string, string, int>? _onPlayServer;
     private readonly Action<string, string>? _onPlayOptifine;
     private readonly Action<string>? _onPlayVanilla;
+    private readonly Action<string, string?, string?, int>? _onPlayBabric;
 
     public string ActionType { get; } = "other";
     public string Name { get; } = "Unknown";
@@ -30,11 +31,13 @@ public partial class HistoryActionItemViewModel : ObservableObject
         Dictionary<string, string> action,
         Action<string, string, int>? onPlayServer = null,
         Action<string, string>? onPlayOptifine = null,
-        Action<string>? onPlayVanilla = null)
+        Action<string>? onPlayVanilla = null,
+        Action<string, string?, string?, int>? onPlayBabric = null)
     {
         _onPlayServer = onPlayServer;
         _onPlayOptifine = onPlayOptifine;
         _onPlayVanilla = onPlayVanilla;
+        _onPlayBabric = onPlayBabric;
 
         ActionType = action.TryGetValue("type", out var t) ? t : "other";
         Name = action.TryGetValue("name", out var n) ? n : "Unknown";
@@ -66,7 +69,11 @@ public partial class HistoryActionItemViewModel : ObservableObject
     [RelayCommand]
     private void ExecuteAction()
     {
-        if (ActionType == "server")
+        if (BabricService.IsLoader(Loader) && ActionType is "server" or "version")
+        {
+            _onPlayBabric?.Invoke(Version, LoaderVersion, ActionType == "server" ? Ip : null, Port);
+        }
+        else if (ActionType == "server")
         {
             _onPlayServer?.Invoke(Version, Ip, Port);
         }

@@ -318,7 +318,10 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
 
         try
         {
-            var allVersions = await _modDownloadService.GetVersionsAsync(mod).ConfigureAwait(false);
+            bool babric = BabricService.IsLoader(VersionType);
+            var allVersions = await _modDownloadService.GetVersionsAsync(mod,
+                babric ? BabricService.MinecraftVersion : null,
+                babric && SelectedCategory == 0 ? BabricService.Name : null).ConfigureAwait(false);
 
             if (allVersions == null || allVersions.Count == 0)
             {
@@ -345,7 +348,8 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
 
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    foreach (var pack in modpacks) InstalledModpacks.Add(pack);
+                    foreach (var pack in modpacks.OrderByDescending(pack => babric && BabricService.IsLoader(pack.LoaderType)))
+                        InstalledModpacks.Add(pack);
                     SelectedModpack = InstalledModpacks.FirstOrDefault();
                 });
             }
@@ -354,7 +358,7 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
                 var gameVersions = _currentModVersions
                     .SelectMany(v => v.GameVersions)
                     .Distinct()
-                    .Where(v => !string.IsNullOrEmpty(v) && char.IsDigit(v[0]))
+                    .Where(v => babric ? BabricService.SupportsMinecraft(v) : !string.IsNullOrEmpty(v) && char.IsDigit(v[0]))
                     .OrderByDescending(v => v)
                     .ToList();
 
@@ -406,7 +410,9 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
         if (SelectedCategory == 0)
         {
             compatible = compatible
-                .Where(v => v.Loaders.Any(l => l.Equals(targetLoader, StringComparison.OrdinalIgnoreCase)))
+                .Where(v => BabricService.IsLoader(targetLoader)
+                    ? ModDownloadService.IsBabricModVersion(v)
+                    : v.Loaders.Any(l => l.Equals(targetLoader, StringComparison.OrdinalIgnoreCase)))
                 .ToList();
         }
 
@@ -444,7 +450,9 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
 
         if (SelectedCategory == 0)
         {
-            query = query.Where(v => v.Loaders.Any(l => l.Equals(VersionType, StringComparison.OrdinalIgnoreCase)));
+            query = query.Where(v => BabricService.IsLoader(VersionType)
+                ? ModDownloadService.IsBabricModVersion(v)
+                : v.Loaders.Any(l => l.Equals(VersionType, StringComparison.OrdinalIgnoreCase)));
         }
 
         foreach (var fileVer in query.OrderByDescending(v => v.VersionName))
@@ -461,7 +469,11 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
         if (_modDownloadService == null || _currentModVersions == null || string.IsNullOrEmpty(SelectedModFileVersion))
             return false;
 
-        var selectedVersionInfo = _currentModVersions.FirstOrDefault(v => v.VersionName == SelectedModFileVersion);
+        string targetLoader = IsCollectionMode ? SelectedModpack?.LoaderType ?? VersionType : VersionType;
+        string? targetGameVersion = IsCollectionMode ? SelectedModpack?.MinecraftVersion : SelectedGameVersion;
+        var selectedVersionInfo = _currentModVersions.FirstOrDefault(v => v.VersionName == SelectedModFileVersion &&
+            (!BabricService.IsLoader(targetLoader) ||
+             (v.GameVersions.Contains(targetGameVersion) && (SelectedCategory != 0 || ModDownloadService.IsBabricModVersion(v)))));
         if (selectedVersionInfo == null) return false;
 
         string targetPath;
@@ -480,21 +492,14 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
             string subFolder = SelectedCategory switch
             {
                 1 => "shaderpacks",
-                2 => "resourcepacks",
+                2 => ModpackService.GetResourcePacksFolder(targetLoader),
                 3 => "saves",
                 4 => "datapacks",
                 _ => "mods"
             };
 
-            targetPath = Path.Combine(SelectedModpack.Path, "override", subFolder);
-            if (!Directory.Exists(targetPath))
-                targetPath = Path.Combine(SelectedModpack.Path, "overrides", subFolder);
-
-            if (!Directory.Exists(targetPath))
-            {
-                targetPath = Path.Combine(SelectedModpack.Path, "override", subFolder);
-                Directory.CreateDirectory(targetPath);
-            }
+            targetPath = Path.Combine(ModpackService.GetModpackGameDirectory(SelectedModpack.Path), subFolder);
+            Directory.CreateDirectory(targetPath);
         }
         else
         {
@@ -508,7 +513,7 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
         try
         {
             await _modDownloadService.DownloadModWithDependenciesAsync(
-                selectedVersionInfo, SelectedCategory, targetPath
+                selectedVersionInfo, SelectedCategory, targetPath, targetLoader
             ).ConfigureAwait(false);
 
             if (SelectedCategory == 3)

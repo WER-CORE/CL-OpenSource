@@ -36,6 +36,8 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
     private const int ITEMS_PER_PAGE = 10;
     private CancellationTokenSource? _searchCts;
     private int _selectMod = 0;
+    private int _gameVersionsRequest;
+    private int _loaderVersionsRequest;
 
     private readonly List<ModInfo> _tempModList = new();
     private readonly List<string> _iconUrls = new();
@@ -61,6 +63,7 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
         "Forge",
         "NeoForge",
         "Fabric",
+        BabricService.Name,
         "Quilt",
         "LiteLoader",
         "Optifine"
@@ -209,39 +212,48 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
 
     private async Task LoadMinecraftVersionsAsync()
     {
+        int request = ++_gameVersionsRequest;
+        string loaderType = SelectedLoaderType;
         IsLoadingVersions = true;
         try
         {
-            MinecraftVersions.Clear();
+            SelectedMinecraftVersion = null;
+            LoaderVersions.Clear();
+            SelectedLoaderVersion = null;
+            var versionsToDisplay = new List<string>();
             string launcherPath = GetEffectiveLauncherPath();
             var path = new MinecraftPath(launcherPath);
             var launcher = new MinecraftLauncher(path);
 
-            if (SelectedLoaderType == "Fabric")
+            if (BabricService.IsLoader(loaderType))
+            {
+                versionsToDisplay.Add(BabricService.MinecraftVersion);
+            }
+            else if (loaderType == "Fabric")
             {
                 var fabricInstaller = new FabricInstaller(WebHelper.Client);
                 var versions = await fabricInstaller.GetSupportedVersionNames();
-                foreach (var version in versions) MinecraftVersions.Add(version);
+                foreach (var version in versions) versionsToDisplay.Add(version);
             }
-            else if (SelectedLoaderType == "Quilt")
+            else if (loaderType == "Quilt")
             {
                 var quiltInstaller = new QuiltInstaller(WebHelper.Client);
                 var versions = await quiltInstaller.GetSupportedVersionNames();
-                foreach (var version in versions) MinecraftVersions.Add(version);
+                foreach (var version in versions) versionsToDisplay.Add(version);
             }
-            else if (SelectedLoaderType == "LiteLoader")
+            else if (loaderType == "LiteLoader")
             {
                 var liteLoaderInstaller = new LiteLoaderInstaller(WebHelper.Client);
                 var loaders = await liteLoaderInstaller.GetAllLiteLoaders();
                 var gameVersions = loaders.Select(x => x.BaseVersion).OfType<string>().Distinct().OrderByDescending(v => Version.TryParse(v, out var ver) ? ver : new Version(0, 0, 0)).ToList();
-                foreach (var version in gameVersions) MinecraftVersions.Add(version);
+                foreach (var version in gameVersions) versionsToDisplay.Add(version);
             }
-            else if (SelectedLoaderType == "Optifine")
+            else if (loaderType == "Optifine")
             {
                 var optifineInstaller = new OptifineInstaller(WebHelper.Client);
                 var optifineVersions = await optifineInstaller.GetOptifineVersionsAsync();
                 var gameVersions = optifineVersions.Select(x => x.MinecraftVersion).Distinct().OrderByDescending(v => Version.TryParse(v, out var ver) ? ver : new Version(0, 0, 0)).ToList();
-                foreach (var version in gameVersions) MinecraftVersions.Add(version);
+                foreach (var version in gameVersions) versionsToDisplay.Add(version);
             }
             else
             {
@@ -250,23 +262,26 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
                 {
                     if (ver.Type == "release")
                     {
-                        if (SelectedLoaderType == "NeoForge" && ver.Name == "1.20.1") break;
-                        if (SelectedLoaderType == "Forge" && ver.Name == "1.7.10") break;
-                        MinecraftVersions.Add(ver.Name);
+                        if (loaderType == "NeoForge" && ver.Name == "1.20.1") break;
+                        if (loaderType == "Forge" && ver.Name == "1.7.10") break;
+                        versionsToDisplay.Add(ver.Name);
                     }
                 }
             }
 
-            if (MinecraftVersions.Count > 0)
-                SelectedMinecraftVersion = MinecraftVersions[0];
+            if (request != _gameVersionsRequest) return;
+            MinecraftVersions = new ObservableCollection<string>(versionsToDisplay);
+            SelectedMinecraftVersion = MinecraftVersions.FirstOrDefault();
         }
         catch (Exception ex)
         {
-            _dialogService?.ShowMessage($"{LocalizationManager.GetString("Dialogs.Error", "Помилка")}: {ex.Message}", LocalizationManager.GetString("Dialogs.Error", "Помилка"), MascotEmotion.Sad);
+            if (request == _gameVersionsRequest)
+                _dialogService?.ShowMessage($"{LocalizationManager.GetString("Dialogs.Error", "Помилка")}: {ex.Message}", LocalizationManager.GetString("Dialogs.Error", "Помилка"), MascotEmotion.Sad);
         }
         finally
         {
-            IsLoadingVersions = false;
+            if (request == _gameVersionsRequest && SelectedMinecraftVersion == null)
+                IsLoadingVersions = false;
         }
     }
 
@@ -311,8 +326,12 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
 
     private async Task UpdateLoaderVersionsAsync()
     {
-        if (IsVanilla || string.IsNullOrEmpty(SelectedMinecraftVersion))
+        int request = ++_loaderVersionsRequest;
+        string loaderType = SelectedLoaderType;
+        string? gameVersion = SelectedMinecraftVersion;
+        if (IsVanilla || string.IsNullOrEmpty(gameVersion))
         {
+            IsLoadingVersions = false;
             LoaderVersions.Clear();
             SelectedLoaderVersion = null;
             return;
@@ -323,48 +342,67 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
 
         try
         {
-            string gameVersion = SelectedMinecraftVersion;
+            var versionsToDisplay = new List<string>();
 
-            if (SelectedLoaderType == "Forge")
+            if (BabricService.IsLoader(loaderType))
+            {
+                versionsToDisplay.Add("Auto");
+                if (!SettingsManager.Default.OfflineModLauncher)
+                {
+                    try
+                    {
+                        versionsToDisplay.AddRange(await new BabricService().GetLoaderVersionsAsync(gameVersion));
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Babric Meta: {ex.Message}");
+                    }
+                }
+            }
+            else if (loaderType == "Forge")
             {
                 var versionLoader = new ForgeVersionLoader(WebHelper.Client);
                 var forgeList = await versionLoader.GetForgeVersions(gameVersion);
-                foreach (var forge in forgeList) LoaderVersions.Add(forge.ForgeVersionName);
+                foreach (var forge in forgeList) versionsToDisplay.Add(forge.ForgeVersionName);
             }
-            else if (SelectedLoaderType == "Fabric")
+            else if (loaderType == "Fabric")
             {
                 var fabricInstaller = new FabricInstaller(WebHelper.Client);
                 var fabricVersions = await fabricInstaller.GetLoaders(gameVersion);
-                foreach (var fabric in fabricVersions) if (!string.IsNullOrEmpty(fabric.Version)) LoaderVersions.Add(fabric.Version);
+                foreach (var fabric in fabricVersions) if (!string.IsNullOrEmpty(fabric.Version)) versionsToDisplay.Add(fabric.Version);
             }
-            else if (SelectedLoaderType == "Quilt")
+            else if (loaderType == "Quilt")
             {
                 var quiltInstaller = new QuiltInstaller(WebHelper.Client);
                 var quiltVersions = await quiltInstaller.GetLoaders(gameVersion);
-                foreach (var quilt in quiltVersions) if (!string.IsNullOrEmpty(quilt.Version)) LoaderVersions.Add(quilt.Version);
+                foreach (var quilt in quiltVersions) if (!string.IsNullOrEmpty(quilt.Version)) versionsToDisplay.Add(quilt.Version);
             }
-            else if (SelectedLoaderType == "NeoForge")
+            else if (loaderType == "NeoForge")
             {
                 string launcherPath = GetEffectiveLauncherPath();
                 var path = new MinecraftPath(launcherPath);
                 var launcher = new MinecraftLauncher(path);
                 var versionLoader = new NoAdNeoForgeInstaller(launcher);
                 var neoForgeList = await versionLoader.GetNeoForgeVersions(gameVersion);
-                foreach (var neo in neoForgeList) LoaderVersions.Add(neo.VersionName);
+                foreach (var neo in neoForgeList) versionsToDisplay.Add(neo.VersionName);
             }
-            else if (SelectedLoaderType == "LiteLoader")
+            else if (loaderType == "LiteLoader")
             {
                 var liteLoaderInstaller = new LiteLoaderInstaller(WebHelper.Client);
                 var loaders = await liteLoaderInstaller.GetAllLiteLoaders();
-                foreach (var loader in loaders.Where(l => l.BaseVersion == gameVersion && !string.IsNullOrEmpty(l.Version))) LoaderVersions.Add(loader.Version!);
+                foreach (var loader in loaders.Where(l => l.BaseVersion == gameVersion && !string.IsNullOrEmpty(l.Version))) versionsToDisplay.Add(loader.Version!);
             }
-            else if (SelectedLoaderType == "Optifine")
+            else if (loaderType == "Optifine")
             {
                 var loader = new OptifineInstaller(WebHelper.Client);
                 var versions = await loader.GetOptifineVersionsAsync();
-                foreach (var v in versions.Where(v => v.MinecraftVersion == gameVersion && !string.IsNullOrEmpty(v.Version))) LoaderVersions.Add(v.Version!);
+                foreach (var v in versions.Where(v => v.MinecraftVersion == gameVersion && !string.IsNullOrEmpty(v.Version))) versionsToDisplay.Add(v.Version!);
             }
 
+            if (request != _loaderVersionsRequest || !string.Equals(loaderType, SelectedLoaderType) ||
+                !string.Equals(gameVersion, SelectedMinecraftVersion)) return;
+
+            LoaderVersions = new ObservableCollection<string>(versionsToDisplay);
             if (LoaderVersions.Count > 0)
                 SelectedLoaderVersion = LoaderVersions[0];
             else
@@ -376,7 +414,8 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
         }
         finally
         {
-            IsLoadingVersions = false;
+            if (request == _loaderVersionsRequest)
+                IsLoadingVersions = false;
         }
     }
 
@@ -537,7 +576,9 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
 
             _currentAvailableVersions = allVersions
                 .Where(v => (v.GameVersions.Contains(gameVersion) || v.GameVersions.Count == 0) &&
-                            (_selectMod != 0 || IsLoaderCompatible(v.Loaders, SelectedLoaderType)))
+                            (_selectMod != 0 || (BabricService.IsLoader(SelectedLoaderType)
+                                ? ModDownloadService.IsBabricModVersion(v)
+                                : IsLoaderCompatible(v.Loaders, SelectedLoaderType))))
                 .ToList();
 
             if (_currentAvailableVersions.Count > 0)
@@ -716,7 +757,8 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            if (!IsVanilla && string.IsNullOrEmpty(SelectedLoaderVersion))
+            if (!IsVanilla && (string.IsNullOrEmpty(SelectedLoaderVersion) ||
+                (BabricService.IsLoader(SelectedLoaderType) && !BabricService.SupportsMinecraft(SelectedMinecraftVersion))))
             {
                 _dialogService?.ShowMessage(
                     LocalizationManager.GetString("Modpacks.LoaderVersionNotSelected", "Дочекайтесь завантаження версії ядра (Loader Version)!"),

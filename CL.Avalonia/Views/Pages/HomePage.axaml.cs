@@ -82,6 +82,10 @@ public partial class HomePage : UserControl
         {
             IconSelectVersion.Source = IconSelectVersion_Copy2.Source;
         }
+        else if (savedType == HomePageViewModel.BabricSelectionType)
+        {
+            IconSelectVersion.Source = IconSelectBabric.Source;
+        }
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -622,6 +626,8 @@ public partial class HomePage : UserControl
         }
 
         AvaloniaAnimationService.AnimatePageTransition(SelectVersionTypeGird);
+        if (DataContext is HomePageViewModel { SelectedLoaderType: HomePageViewModel.BabricSelectionType })
+            SelectVersionBabric_PointerPressed(null, null);
 
         if (DataContext is HomePageViewModel { IsVersionSelectorOpen: false } vm &&
             vm.ToggleVersionSelectorCommand.CanExecute(null))
@@ -644,12 +650,14 @@ public partial class HomePage : UserControl
             if (SelectVersion.IsVisible) AvaloniaAnimationService.AnimatePageTransitionExit(SelectVersion, 20);
             AvaloniaAnimationService.AnimatePageTransitionExit(SelectVersionTypeGird, 20);
             if (SelectVersionMod.IsVisible) AvaloniaAnimationService.AnimatePageTransitionExit(SelectVersionMod, 20);
+            if (SelectBabricLoader.IsVisible) AvaloniaAnimationService.AnimatePageTransitionExit(SelectBabricLoader, 20);
 
             await Task.Delay(250);
 
             SelectVersionTypeGird.IsVisible = false;
             SelectVersion.IsVisible = false;
             SelectVersionMod.IsVisible = false;
+            SelectBabricLoader.IsVisible = false;
 
             if (DataContext is HomePageViewModel { IsVersionSelectorOpen: true } vm &&
                 vm.ToggleVersionSelectorCommand.CanExecute(null))
@@ -672,6 +680,7 @@ public partial class HomePage : UserControl
             vm.SelectLoaderTypeCommand.Execute("Vanilla");
         }
 
+        SelectBabricLoader.IsVisible = false;
         SelectVersionMod.IsVisible = false;
         SelectVersion.IsVisible = true;
 
@@ -693,6 +702,7 @@ public partial class HomePage : UserControl
             vm.SelectLoaderTypeCommand.Execute("Optifine");
         }
 
+        SelectBabricLoader.IsVisible = false;
         SelectVersion.IsVisible = false;
         SelectVersionMod.IsVisible = true;
 
@@ -705,10 +715,23 @@ public partial class HomePage : UserControl
         }
     }
 
+    public void SelectVersionBabric_PointerPressed(object? sender, PointerPressedEventArgs? e)
+    {
+        if (e != null) AvaloniaSoundService.Click();
+        if (DataContext is HomePageViewModel vm && vm.SelectLoaderTypeCommand.CanExecute(BabricService.Name))
+            vm.SelectLoaderTypeCommand.Execute(BabricService.Name);
+
+        SelectVersion.IsVisible = false;
+        SelectVersionMod.IsVisible = false;
+        SelectBabricLoader.IsVisible = true;
+        AvaloniaAnimationService.AnimatePageTransition(SelectBabricLoader);
+        IconSelectVersion.Source = IconSelectBabric.Source;
+    }
+
     public void SelectVersionRedirect_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         AvaloniaSoundService.Click();
-        SelectVersionTypeGird.IsVisible = false;
+        _ = CloseVersionMenuAsync();
         ModPacksRequested?.Invoke(this, true);
     }
 

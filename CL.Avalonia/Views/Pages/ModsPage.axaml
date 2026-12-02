@@ -197,7 +197,7 @@
 
                                 <TextBlock x:Name="Loc_LoaderTitle" Text="Завантажувач" Foreground="{DynamicResource MutedForegroundBrush}" FontSize="12"
                                    Margin="5,0,0,5" FontWeight="Bold" />
-                                <Grid x:Name="GirdVersionType" Height="178" Margin="0,0,0,20">
+                                <Grid x:Name="GirdVersionType" Height="222" Margin="0,0,0,20">
                                     <Border x:Name="BorderVersionType" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}"
                                     CornerRadius="12" Background="{DynamicResource MainBackgroundBrushServer}" />
 
@@ -233,6 +233,10 @@
                                             <Image Source="avares://CL.Avalonia/Assets/IconNeoForge.webp" Classes="MenuIcon" />
                                             <TextBlock x:Name="Loc_TxtNeoForge" Text="NeoForge"
                                                Classes="MenuText" />
+                                        </StackPanel>
+                                        <StackPanel Tag="Babric" Classes="MenuItemPanel" PointerPressed="OnLoaderTypeClicked">
+                                            <Image Source="avares://CL.Avalonia/Assets/fabric.webp" Classes="MenuIcon" />
+                                            <TextBlock Text="Babric" Classes="MenuText" />
                                         </StackPanel>
                                     </StackPanel>
                                 </Grid>

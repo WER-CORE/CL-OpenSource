@@ -63,7 +63,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private Bitmap? _modpackIcon;
 
     public ObservableCollection<string> AvailableLoaders { get; } = new()
-    { "Vanilla", "Forge", "Fabric", "Quilt", "NeoForge", "Optifine", "LiteLoader" };
+    { "Vanilla", "Forge", "Fabric", BabricService.Name, "Quilt", "NeoForge", "Optifine", "LiteLoader" };
 
     public ObservableCollection<string> AvailableMcVersions { get; } = new();
     public ObservableCollection<string> AvailableLoaderVersions { get; } = new();
@@ -194,12 +194,24 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
             var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
             var launcher = new MinecraftLauncher(path);
-            var allVersions = await Task.Run(async () => await launcher.GetAllVersionsAsync());
-            foreach (var v in allVersions.Where(v => v.Type == "release").Select(v => v.Name))
+            if (!SettingsManager.Default.OfflineModLauncher)
             {
-                if (!AvailableMcVersions.Contains(v))
-                    AvailableMcVersions.Add(v);
+                try
+                {
+                    var allVersions = await launcher.GetAllVersionsAsync();
+                    foreach (var v in allVersions.Where(v => v.Type == "release").Select(v => v.Name))
+                    {
+                        if (!AvailableMcVersions.Contains(v))
+                            AvailableMcVersions.Add(v);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Minecraft catalog: {ex.Message}");
+                }
             }
+            if (BabricService.IsLoader(LoaderType))
+                UpdateMinecraftVersionFilter();
 
             var javas = await Task.Run(() => JavaLocator.FindInstalled(SettingsManager.Default.PathLacunher));
             foreach (var j in javas) AvailableJavaPaths.Add(j);
@@ -279,18 +291,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         _ = RefreshListAsync();
     }
 
-    private string GetModsBasePath()
-    {
-        string overridePath = Path.Combine(_modpack.Path, "override");
-        string overridesPath = Path.Combine(_modpack.Path, "overrides");
-
-        if (Directory.Exists(overridesPath))
-            return overridesPath;
-        if (Directory.Exists(overridePath))
-            return overridePath;
-
-        return _modpack.Path;
-    }
+    private string GetModsBasePath() => ModpackService.GetModpackGameDirectory(_modpack.Path);
 
     private async Task RefreshListAsync()
     {
@@ -298,7 +299,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         string folder = SelectedTabIndex switch
         {
             0 => "mods",
-            1 => "resourcepacks",
+            1 => ModpackService.GetResourcePacksFolder(LoaderType),
             2 => "shaderpacks",
             3 => "saves",
             _ => "mods"
@@ -445,17 +446,66 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         catch { }
     }
 
+    private List<string>? _nonBabricMinecraftVersions;
+
+    private void UpdateMinecraftVersionFilter()
+    {
+        if (BabricService.IsLoader(LoaderType))
+        {
+            _nonBabricMinecraftVersions ??= AvailableMcVersions.ToList();
+            AvailableMcVersions.Clear();
+            AvailableMcVersions.Add(BabricService.MinecraftVersion);
+            MinecraftVersion = BabricService.MinecraftVersion;
+        }
+        else if (_nonBabricMinecraftVersions != null)
+        {
+            var versions = _nonBabricMinecraftVersions;
+            _nonBabricMinecraftVersions = null;
+            AvailableMcVersions.Clear();
+            foreach (string version in versions)
+                AvailableMcVersions.Add(version);
+            MinecraftVersion = versions.FirstOrDefault(version => !BabricService.SupportsMinecraft(version))
+                ?? versions.FirstOrDefault() ?? BabricService.MinecraftVersion;
+            if (!AvailableMcVersions.Contains(MinecraftVersion))
+                AvailableMcVersions.Add(MinecraftVersion);
+        }
+    }
+
     partial void OnMinecraftVersionChanged(string value)
     {
-        if (_isInitializing) return;
+        if (_isInitializing || string.IsNullOrEmpty(value)) return;
         SaveProperty("MinecraftVersion", value);
         if (!IsVanilla) _ = LoadLoaderVersionsAsync();
     }
-    partial void OnLoaderTypeChanged(string value)
+    partial void OnLoaderTypeChanged(string oldValue, string value)
     {
         if (_isInitializing) return;
+        if (!BabricService.IsLoader(oldValue) && !BabricService.IsLoader(value))
+        {
+            SaveProperty("LoaderType", value);
+            CheckIsVanilla();
+            if (!IsVanilla) _ = LoadLoaderVersionsAsync();
+            return;
+        }
+
+        string previousMcVersion = MinecraftVersion;
+        _isInitializing = true;
+        try
+        {
+            CheckIsVanilla();
+            UpdateMinecraftVersionFilter();
+            AvailableLoaderVersions.Clear();
+            LoaderVersion = BabricService.IsLoader(value) ? "Auto" : string.Empty;
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
+
         SaveProperty("LoaderType", value);
-        CheckIsVanilla();
+        if (previousMcVersion != MinecraftVersion)
+            SaveProperty("MinecraftVersion", MinecraftVersion);
+        SaveProperty("LoaderVersion", LoaderVersion);
         if (!IsVanilla) _ = LoadLoaderVersionsAsync();
     }
     partial void OnLoaderVersionChanged(string value)
@@ -503,6 +553,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     {
         var currentLoader = preferredVersion ?? LoaderVersion;
         var mcVersion = MinecraftVersion;
+        string currentLoaderType = LoaderType;
         if (string.IsNullOrEmpty(mcVersion) || IsVanilla) return;
 
         try
@@ -512,33 +563,39 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
                 var list = new List<string>();
                 try
                 {
-                    if (LoaderType == "Forge")
+                    if (BabricService.IsLoader(currentLoaderType))
+                    {
+                        list.Add("Auto");
+                        if (!SettingsManager.Default.OfflineModLauncher)
+                            list.AddRange(await new BabricService().GetLoaderVersionsAsync(mcVersion));
+                    }
+                    else if (currentLoaderType == "Forge")
                     {
                         var fv = await new ForgeVersionLoader(WebHelper.Client).GetForgeVersions(mcVersion);
                         list = fv.Select(x => x.ForgeVersionName).ToList();
                     }
-                    else if (LoaderType == "Fabric")
+                    else if (currentLoaderType == "Fabric")
                     {
                         var fv = await new FabricInstaller(WebHelper.Client).GetLoaders(mcVersion);
                         list = fv.Select(x => x.Version).OfType<string>().ToList();
                     }
-                    else if (LoaderType == "Quilt")
+                    else if (currentLoaderType == "Quilt")
                     {
                         var qv = await new QuiltInstaller(WebHelper.Client).GetLoaders(mcVersion);
                         list = qv.Select(x => x.Version).OfType<string>().ToList();
                     }
-                    else if (LoaderType == "NeoForge")
+                    else if (currentLoaderType == "NeoForge")
                     {
                         var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
                         var nf = await new NoAdNeoForgeInstaller(new MinecraftLauncher(path)).GetNeoForgeVersions(mcVersion);
                         list = nf.Select(x => x.VersionName).OfType<string>().ToList();
                     }
-                    else if (LoaderType == "LiteLoader")
+                    else if (currentLoaderType == "LiteLoader")
                     {
                         var ll = await new LiteLoaderInstaller(WebHelper.Client).GetAllLiteLoaders();
                         list = ll.Where(l => l.BaseVersion == mcVersion).Select(l => l.Version).OfType<string>().ToList();
                     }
-                    else if (LoaderType == "Optifine")
+                    else if (currentLoaderType == "Optifine")
                     {
                         var opt = await new OptifineInstaller(WebHelper.Client).GetOptifineVersionsAsync();
                         list = opt.Where(v => v.MinecraftVersion == mcVersion).Select(v => v.Version).ToList();
@@ -547,6 +604,8 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
                 catch { }
                 return list;
             });
+
+            if (currentLoaderType != LoaderType || mcVersion != MinecraftVersion) return;
 
             if (versions.Count > 0)
             {
@@ -697,7 +756,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
             if (files.Count > 0)
             {
-                string folder = SelectedTabIndex switch { 0 => "mods", 1 => "resourcepacks", 2 => "shaderpacks", 3 => "saves", _ => "mods" };
+                string folder = SelectedTabIndex switch { 0 => "mods", 1 => ModpackService.GetResourcePacksFolder(LoaderType), 2 => "shaderpacks", 3 => "saves", _ => "mods" };
 
                 string baseModsPath = GetModsBasePath();
                 string targetDir = Path.Combine(baseModsPath, folder);

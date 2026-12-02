@@ -57,6 +57,15 @@ public partial class HomePageViewModel : ObservableObject
     [ObservableProperty] private string _vanillaSearchText = string.Empty;
     [ObservableProperty] private string _optifineSearchText = string.Empty;
 
+    public const byte BabricSelectionType = BabricService.HomeSelectionType;
+    private const string BabricAutoVersion = "Auto";
+    private readonly BabricService _babric = new();
+    public ObservableCollection<string> BabricLoaderVersions { get; } = new();
+
+    [ObservableProperty] private string? _selectedBabricLoaderVersion;
+    [ObservableProperty] private bool _isLoadingBabricVersions;
+    public string BabricLoaderLabel => LocalizationManager.GetString("Modpacks.ModpackLoaderVersion", "Версія ядра");
+
     public ObservableCollection<string> VanillaVersions { get; } = new();
     public ObservableCollection<string> OptifineMinecraftVersions { get; } = new();
     public ObservableCollection<string> OptifineModVersions { get; } = new();
@@ -152,6 +161,11 @@ public partial class HomePageViewModel : ObservableObject
             SelectedLoaderType = 5;
             _ = LoadOptifineVersionsAsync();
         }
+        else if (savedType == BabricSelectionType)
+        {
+            SelectedLoaderType = BabricSelectionType;
+            SelectedBabricLoaderVersion = SettingsManager.Default.LastSelectedModVersion ?? BabricAutoVersion;
+        }
     }
 
     private void OnAccountChanged(ProfileItem? profile, MSession? session)
@@ -172,7 +186,7 @@ public partial class HomePageViewModel : ObservableObject
 
     partial void OnSelectedVanillaVersionChanged(string? value)
     {
-        if (value != null) UpdatePlayButtonText(1, value);
+        if (value != null && SelectedLoaderType != BabricSelectionType) UpdatePlayButtonText(1, value);
     }
 
     partial void OnSelectedOptifineMinecraftVersionChanged(string? value)
@@ -183,7 +197,13 @@ public partial class HomePageViewModel : ObservableObject
 
     partial void OnSelectedOptifineModVersionChanged(string? value)
     {
-        if (value != null) UpdatePlayButtonText(5, value);
+        if (value != null && SelectedLoaderType != BabricSelectionType) UpdatePlayButtonText(5, value);
+    }
+
+    partial void OnSelectedBabricLoaderVersionChanged(string? value)
+    {
+        if (value != null && SelectedLoaderType == BabricSelectionType)
+            UpdatePlayButtonText(BabricSelectionType, value);
     }
 
     private void TriggerVanillaReload(int debounceMs = 0)
@@ -286,6 +306,14 @@ public partial class HomePageViewModel : ObservableObject
             SettingsManager.Default.LastSelectedType = 1;
             SettingsManager.Save();
         }
+        else if (type == BabricSelectionType)
+        {
+            PlayButtonText = string.Format(template, $"Babric {BabricService.MinecraftVersion}");
+            SettingsManager.Default.LastSelectedVersion = BabricService.MinecraftVersion;
+            SettingsManager.Default.LastSelectedModVersion = version;
+            SettingsManager.Default.LastSelectedType = BabricSelectionType;
+            SettingsManager.Save();
+        }
         else if (type == 5)
         {
             string? mcVer = SelectedOptifineMinecraftVersion;
@@ -350,6 +378,7 @@ public partial class HomePageViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(VanillaBadgeText));
         OnPropertyChanged(nameof(OptifineBadgeText));
+        OnPropertyChanged(nameof(BabricLoaderLabel));
         int savedType = SettingsManager.Default.LastSelectedType;
         string? savedVer = SettingsManager.Default.LastSelectedVersion;
         string? savedModVer = SettingsManager.Default.LastSelectedModVersion;
@@ -357,7 +386,12 @@ public partial class HomePageViewModel : ObservableObject
         if (savedType != 0 && !string.IsNullOrEmpty(savedVer))
         {
             SelectedLoaderType = (byte)savedType;
-            string displayVer = (savedType == 5 && !string.IsNullOrEmpty(savedModVer)) ? savedModVer : savedVer;
+            string displayVer = savedType switch
+            {
+                BabricSelectionType => $"Babric {BabricService.MinecraftVersion}",
+                5 when !string.IsNullOrEmpty(savedModVer) => savedModVer,
+                _ => savedVer
+            };
             PlayButtonText = string.Format(LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), displayVer);
         }
         else
@@ -379,6 +413,44 @@ public partial class HomePageViewModel : ObservableObject
         {
             SelectedLoaderType = 5;
             await LoadOptifineVersionsAsync();
+        }
+        else if (BabricService.IsLoader(loaderTypeString))
+        {
+            SelectedLoaderType = BabricSelectionType;
+            string preferredVersion = SelectedBabricLoaderVersion ?? BabricAutoVersion;
+            UpdatePlayButtonText(BabricSelectionType, preferredVersion);
+            await LoadBabricVersionsAsync(preferredVersion);
+        }
+    }
+
+    private async Task LoadBabricVersionsAsync(string preferredVersion)
+    {
+        IsLoadingBabricVersions = true;
+        var versions = new List<string> { BabricAutoVersion };
+        try
+        {
+            if (SettingsManager.Default.OfflineModLauncher || !NetworkInterface.GetIsNetworkAvailable())
+            {
+                string root = SettingsManager.Default.PathLacunher;
+                if (string.IsNullOrWhiteSpace(root)) root = PlatformPaths.DefaultLauncherPath();
+                var path = new MinecraftPath(root);
+                versions.AddRange(await Task.Run(() => BabricService.GetInstalledLoaderVersions(path)));
+            }
+            else
+            {
+                versions.AddRange(await _babric.GetLoaderVersionsAsync(BabricService.MinecraftVersion));
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Babric Meta: {ex.Message}");
+        }
+        finally
+        {
+            if (!versions.Contains(preferredVersion)) versions.Add(preferredVersion);
+            UpdateCollection(BabricLoaderVersions, versions);
+            SelectedBabricLoaderVersion = preferredVersion;
+            IsLoadingBabricVersions = false;
         }
     }
 
@@ -430,6 +502,10 @@ public partial class HomePageViewModel : ObservableObject
             else if (SelectedLoaderType == 5 && !string.IsNullOrEmpty(SelectedOptifineMinecraftVersion))
             {
                 await _gameLaunchService.LaunchGameAsync(LoaderType.Optifine, SelectedOptifineMinecraftVersion, SelectedOptifineModVersion, config);
+            }
+            else if (SelectedLoaderType == BabricSelectionType)
+            {
+                await _gameLaunchService.LaunchGameAsync(LoaderType.Babric, BabricService.MinecraftVersion, SelectedBabricLoaderVersion, config);
             }
         }
         catch (Exception ex)
@@ -490,6 +566,10 @@ public partial class HomePageViewModel : ObservableObject
                 string verName = Path.GetFileName(dir);
                 if (string.IsNullOrEmpty(keyword) || verName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (BabricService.IsProfileName(verName) || (BabricService.GetLoaderVersion(verName) != null &&
+                        BabricService.IsBabricProfile(Path.Combine(dir, $"{verName}.json"))))
+                        continue;
+
                     localVersions.Add(verName);
                 }
             }
@@ -710,6 +790,7 @@ public partial class HomePageViewModel : ObservableObject
                     var item = new HistoryActionItemViewModel(
                         action,
                         onPlayServer: (ver, ip, port) => _ = LaunchDirectGameAsync(LoaderType.Vanilla, ver, null, ip, port),
+                        onPlayBabric: (ver, loaderVersion, ip, port) => _ = LaunchDirectGameAsync(LoaderType.Babric, ver, loaderVersion, ip, port),
                         onPlayOptifine: (ver, modVer) => _ = LaunchDirectGameAsync(LoaderType.Optifine, ver, modVer),
                         onPlayVanilla: ver => _ = LaunchDirectGameAsync(LoaderType.Vanilla, ver, null)
                     );
