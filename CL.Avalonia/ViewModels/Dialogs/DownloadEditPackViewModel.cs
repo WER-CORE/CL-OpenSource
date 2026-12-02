@@ -334,7 +334,9 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
 
             var compatible = versions.Where(v =>
                 (v.GameVersions.Contains(SelectedVersion) || v.GameVersions.Count == 0) &&
-                (SelectMod != 0 || IsLoaderCompatible(v.Loaders, LoaderNow))
+                (SelectMod != 0 || (BabricService.IsLoader(LoaderNow)
+                    ? ModDownloadService.IsBabricModVersion(v)
+                    : IsLoaderCompatible(v.Loaders, LoaderNow)))
             ).ToList();
 
             if (compatible.Count > 0)
@@ -673,20 +675,13 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
                 {
                     "mod" => "mods",
                     "shader" => "shaderpacks",
-                    "resourcepack" => "resourcepacks",
+                    "resourcepack" => ModpackService.GetResourcePacksFolder(LoaderNow),
                     "map" => "saves",
                     _ => "mods"
                 };
 
-                string basePath = CurrentModpack.Path ?? "";
+                string basePath = ModpackService.GetModpackGameDirectory(CurrentModpack.Path ?? "");
                 string targetDir = Path.Combine(basePath, subFolder);
-
-                bool hasOverrides = Directory.Exists(Path.Combine(basePath, "overrides"));
-                bool hasOverride = Directory.Exists(Path.Combine(basePath, "override"));
-
-                if (hasOverrides) targetDir = Path.Combine(basePath, "overrides", subFolder);
-                else if (hasOverride) targetDir = Path.Combine(basePath, "override", subFolder);
-                else if (Directory.Exists(Path.Combine(basePath, ".minecraft"))) targetDir = Path.Combine(basePath, ".minecraft", subFolder);
 
                 Directory.CreateDirectory(targetDir);
                 string fileName = Path.GetFileName(mod.Url ?? "");

@@ -79,20 +79,40 @@ namespace CL.Core.Services
         private async Task<ApiClient> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
         public async Task<List<ModSearchResult>> SearchModsAsync(string query, string site, string loader, int modType, int offset = 0, string? gameVersion = null)
         {
+            if (BabricService.IsLoader(loader))
+            {
+                if (!string.IsNullOrWhiteSpace(gameVersion) && !BabricService.SupportsMinecraft(gameVersion))
+                    return new List<ModSearchResult>();
+                gameVersion = BabricService.MinecraftVersion;
+            }
+
             if (site == "Modrinth") return await SearchModrinthAsync(query, loader, modType, offset, gameVersion);
             else return await SearchCurseForgeAsync(query, loader, modType, offset, gameVersion);
         }
 
         public async Task<List<ModVersionInfo>> GetVersionsAsync(ModSearchResult mod, string? gameVersion = null, string? loader = null)
         {
+            if (BabricService.IsLoader(loader))
+            {
+                if (!string.IsNullOrWhiteSpace(gameVersion) && !BabricService.SupportsMinecraft(gameVersion))
+                    return new List<ModVersionInfo>();
+                gameVersion = BabricService.MinecraftVersion;
+            }
+
             if (mod.Site == "Modrinth") return await GetModrinthVersionsAsync(mod.ModId, gameVersion, loader);
             else return await GetCurseForgeVersionsAsync(int.Parse(mod.ModId), gameVersion, loader);
         }
 
+        public static bool IsBabricModVersion(ModVersionInfo version) =>
+            version.GameVersions.Any(BabricService.SupportsMinecraft) &&
+            (version.Loaders.Any(BabricService.IsLoader) ||
+             (version.Site == "CurseForge" && version.Loaders.Contains("fabric", StringComparer.OrdinalIgnoreCase)));
+
         public async Task DownloadModWithDependenciesAsync(
             ModVersionInfo version,
             int modType,
-            string? customDestinationPath = null)
+            string? customDestinationPath = null,
+            string? targetLoader = null)
         {
             ITaskProgressService progressWindow = ServiceLocator.Current.GetService<ITaskProgressService>();
             var cts = new CancellationTokenSource();
@@ -132,7 +152,7 @@ namespace CL.Core.Services
 
                 if (modType == 0 && SettingsManager.Default.ModDep)
                 {
-                    var deps = await GetDependencyUrlsAsync(version);
+                    var deps = await GetDependencyUrlsAsync(version, targetLoader);
                     if (deps != null)
                     {
                         foreach (var dep in deps) filesToDownload.Add(dep);
@@ -419,7 +439,7 @@ namespace CL.Core.Services
                 targetLoaderType = loader.ToLower() switch
                 {
                     "forge" => ModLoaderType.Forge,
-                    "fabric" => ModLoaderType.Fabric,
+                    "fabric" or "babric" => ModLoaderType.Fabric,
                     "quilt" => ModLoaderType.Quilt,
                     "neoforge" => ModLoaderType.NeoForge,
                     "liteloader" => ModLoaderType.LiteLoader,
@@ -495,7 +515,7 @@ namespace CL.Core.Services
                     cfLoaderType = loader.ToLower() switch
                     {
                         "forge" => ModLoaderType.Forge,
-                        "fabric" => ModLoaderType.Fabric,
+                        "fabric" or "babric" => ModLoaderType.Fabric,
                         "quilt" => ModLoaderType.Quilt,
                         "neoforge" => ModLoaderType.NeoForge,
                         "liteloader" => ModLoaderType.LiteLoader,
@@ -543,7 +563,7 @@ namespace CL.Core.Services
                         Site = "CurseForge",
                         GameVersions = file.GameVersions.ToList(),
                         Loaders = file.GameVersions
-                                      .Where(gv => gv == "Forge" || gv == "Fabric" || gv == "Quilt" || gv == "NeoForge")
+                                      .Where(gv => gv == "Forge" || gv == "Fabric" || gv == "Quilt" || gv == "NeoForge" || BabricService.IsLoader(gv))
                                       .Select(l => l.ToLower()).ToList(),
                         VersionType = file.ReleaseType.ToString()
                     });
@@ -559,14 +579,14 @@ namespace CL.Core.Services
         #endregion
 
         #region Dependency Logic
-        private async Task<List<string>> GetDependencyUrlsAsync(ModVersionInfo parentMod)
+        private async Task<List<string>> GetDependencyUrlsAsync(ModVersionInfo parentMod, string? targetLoader)
         {
             try
             {
                 if (parentMod.Site == "Modrinth")
-                    return await GetModrinthDependencyUrls(parentMod);
+                    return await GetModrinthDependencyUrls(parentMod, targetLoader);
                 else
-                    return await GetCurseForgeDependencyUrls(parentMod);
+                    return await GetCurseForgeDependencyUrls(parentMod, targetLoader);
             }
             catch (Exception ex)
             {
@@ -575,11 +595,12 @@ namespace CL.Core.Services
             }
         }
 
-        private async Task<List<string>> GetModrinthDependencyUrls(ModVersionInfo parentMod)
+        private async Task<List<string>> GetModrinthDependencyUrls(ModVersionInfo parentMod, string? targetLoader)
         {
             var urls = new List<string>();
-            string gameVersion = parentMod.GameVersions.FirstOrDefault();
-            string loader = parentMod.Loaders.FirstOrDefault();
+            bool babric = BabricService.IsLoader(targetLoader);
+            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
+            string loader = babric ? "babric" : parentMod.Loaders.FirstOrDefault();
 
             if (string.IsNullOrEmpty(loader) || string.IsNullOrEmpty(gameVersion)) return urls;
 
@@ -597,6 +618,16 @@ namespace CL.Core.Services
                         if (dep["dependency_type"]?.ToString() == "required")
                         {
                             string depProjectId = dep["project_id"]?.ToString();
+                            string? requiredVersion = babric ? dep["version_id"]?.ToString() : null;
+                            if (!string.IsNullOrWhiteSpace(requiredVersion))
+                            {
+                                string releaseJson = await WebHelper.Client.GetStringAsync($"https://api.modrinth.com/v2/version/{Uri.EscapeDataString(requiredVersion)}");
+                                var release = JObject.Parse(releaseJson);
+                                string? pinnedUrl = GetPrimaryModrinthFile(release)?["url"]?.ToString();
+                                if (pinnedUrl != null) urls.Add(pinnedUrl);
+                                continue;
+                            }
+
                             if (depProjectId == null) continue;
 
                             string depUrl = $"https://api.modrinth.com/v2/project/{depProjectId}/version?loaders=[%22{loader}%22]&game_versions=[%22{gameVersion}%22]";
@@ -618,10 +649,11 @@ namespace CL.Core.Services
             catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Modrinth Deps Error: {ex.Message}"); }
             return urls;
         }
-        private async Task<List<string>> GetCurseForgeDependencyUrls(ModVersionInfo parentMod)
+        private async Task<List<string>> GetCurseForgeDependencyUrls(ModVersionInfo parentMod, string? targetLoader)
         {
             var urls = new List<string>();
-            string gameVersion = parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1."));
+            bool babric = BabricService.IsLoader(targetLoader);
+            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1."));
             if (string.IsNullOrEmpty(gameVersion)) return urls;
 
             try
@@ -636,7 +668,7 @@ namespace CL.Core.Services
                     {
                         if (dep.RelationType == FileRelationType.RequiredDependency)
                         {
-                            string loader = parentMod.Loaders.FirstOrDefault();
+                            string loader = babric ? "Fabric" : parentMod.Loaders.FirstOrDefault();
                             var depFiles = (!string.IsNullOrEmpty(loader))
                                 ? await cfApi.GetModFilesAsync(modId: dep.ModId, gameVersion: gameVersion, modLoaderType: (ModLoaderType)Enum.Parse(typeof(ModLoaderType), loader, true))
                                 : await cfApi.GetModFilesAsync(modId: dep.ModId, gameVersion: gameVersion);
@@ -670,10 +702,15 @@ namespace CL.Core.Services
             else return await GetCurseForgeDependenciesInfo(parentMod, loaderType, typeStr);
         }
 
+        private static JToken? GetPrimaryModrinthFile(JToken release) =>
+            (release["files"] as JArray)?.FirstOrDefault(file => file["primary"]?.Value<bool>() == true)
+            ?? (release["files"] as JArray)?.FirstOrDefault();
+
         private async Task<List<ModInfo>> GetModrinthDependenciesInfo(ModVersionInfo parentMod, string loader, string typeStr)
         {
             var list = new List<ModInfo>();
-            string gameVersion = parentMod.GameVersions.FirstOrDefault();
+            bool babric = BabricService.IsLoader(loader);
+            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
             if (string.IsNullOrEmpty(loader) || string.IsNullOrEmpty(gameVersion)) return list;
 
             try
@@ -690,6 +727,14 @@ namespace CL.Core.Services
                         if (dep["dependency_type"]?.ToString() == "required")
                         {
                             string depProjectId = dep["project_id"]?.ToString();
+                            JObject? pinnedRelease = null;
+                            string? requiredVersion = babric ? dep["version_id"]?.ToString() : null;
+                            if (!string.IsNullOrWhiteSpace(requiredVersion))
+                            {
+                                string releaseJson = await WebHelper.Client.GetStringAsync($"https://api.modrinth.com/v2/version/{Uri.EscapeDataString(requiredVersion)}");
+                                pinnedRelease = JObject.Parse(releaseJson);
+                                depProjectId ??= pinnedRelease["project_id"]?.ToString();
+                            }
                             if (string.IsNullOrEmpty(depProjectId)) continue;
 
                             string projectUrl = $"https://api.modrinth.com/v2/project/{depProjectId}";
@@ -699,14 +744,16 @@ namespace CL.Core.Services
                             string depIcon = projData["icon_url"]?.ToString();
 
                             string verUrl = $"https://api.modrinth.com/v2/project/{depProjectId}/version?loaders=[%22{loader.ToLower()}%22]&game_versions=[%22{gameVersion}%22]";
-                            var verResponse = await WebHelper.Client.GetStringAsync(verUrl);
-                            var verArray = JArray.Parse(verResponse);
-
-                            if (verArray.Count > 0)
+                            JToken? bestVer = pinnedRelease;
+                            if (bestVer == null)
                             {
-                                var bestVer = verArray[0];
-                                var fileObj = (bestVer["files"] as JArray)?.FirstOrDefault(f => f["primary"]?.Value<bool>() == true)
-                                              ?? (bestVer["files"] as JArray)?.FirstOrDefault();
+                                var verResponse = await WebHelper.Client.GetStringAsync(verUrl);
+                                bestVer = JArray.Parse(verResponse).FirstOrDefault();
+                            }
+
+                            if (bestVer != null)
+                            {
+                                var fileObj = GetPrimaryModrinthFile(bestVer);
 
                                 if (fileObj != null)
                                 {
@@ -734,9 +781,10 @@ namespace CL.Core.Services
         private async Task<List<ModInfo>> GetCurseForgeDependenciesInfo(ModVersionInfo parentMod, string loader, string typeStr)
         {
             var list = new List<ModInfo>();
-            string gameVersion = parentMod.GameVersions
-                .FirstOrDefault(v => v.StartsWith("1.") || v.StartsWith("b") || v.StartsWith("a") || v.StartsWith("rd-") || v.StartsWith("inf") || v.StartsWith("in-"))
-                ?? parentMod.GameVersions.FirstOrDefault();
+            string gameVersion = BabricService.IsLoader(loader)
+                ? BabricService.MinecraftVersion
+                : parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1.") || v.StartsWith("b") || v.StartsWith("a") || v.StartsWith("rd-") || v.StartsWith("inf") || v.StartsWith("in-"))
+                    ?? parentMod.GameVersions.FirstOrDefault();
             if (string.IsNullOrEmpty(gameVersion)) return list;
 
             try
@@ -748,7 +796,7 @@ namespace CL.Core.Services
                 if (fileData?.Data?.Dependencies == null) return list;
 
                 ModLoaderType cfLoaderType = ModLoaderType.Any;
-                Enum.TryParse(loader, true, out cfLoaderType);
+                Enum.TryParse(BabricService.IsLoader(loader) ? "Fabric" : loader, true, out cfLoaderType);
 
                 foreach (var dep in fileData.Data.Dependencies)
                 {
