@@ -644,8 +644,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ResetOptions()
     {
-        string optPath = Path.Combine(_modpack.Path, "override", "options.txt");
-        if (!File.Exists(optPath)) optPath = Path.Combine(_modpack.Path, "overrides", "options.txt");
+        string optPath = Path.Combine(GetModsBasePath(), "options.txt");
 
         if (File.Exists(optPath))
         {
@@ -661,12 +660,14 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void RepairModpack()
     {
+        string gameDir = GetModsBasePath();
         string[] paths = {
             Path.Combine(_modpack.Path, ".mods_installed"),
+            Path.Combine(gameDir, ".mods_installed"),
             Path.Combine(_modpack.Path, "override", ".mods_installed"),
             Path.Combine(_modpack.Path, "overrides", ".mods_installed")
         };
-        foreach (var p in paths) { if (File.Exists(p)) File.Delete(p); }
+        foreach (var p in paths.Distinct()) { if (File.Exists(p)) File.Delete(p); }
         _dialogService.ShowMessage("Збірку буде перевірено та відновлено при наступному запуску!", "Успіх");
     }
 

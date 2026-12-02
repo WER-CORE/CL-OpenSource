@@ -222,7 +222,11 @@ namespace CL.Core.Services
                         downloadSuccess = await DownloadModsFromManifestJsonAsync(pathJson, finalModPath, versionDownloadWindow, token);
 
                         string cfOverridesPath = Path.Combine(pathModPack, "overrides");
-                        if (Directory.Exists(cfOverridesPath) && downloadSuccess)
+                        bool sameOverridesDir = string.Equals(
+                            Path.GetFullPath(cfOverridesPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                            Path.GetFullPath(finalModPath).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+                        if (!sameOverridesDir && Directory.Exists(cfOverridesPath) && downloadSuccess)
                         {
                             try
                             {
@@ -418,7 +422,10 @@ namespace CL.Core.Services
                 token.ThrowIfCancellationRequested();
 
                 if (loaderType == LoaderType.Babric)
+                {
                     versionMod = BabricService.GetLoaderVersion(versionName);
+                    await BabricService.PrepareGameDirectoryAsync(path, finalModPath, mLaunch, token);
+                }
 
                 string? effectiveServerIp = !string.IsNullOrEmpty(config.ServerIp) ? config.ServerIp : mLaunch.ServerIp;
                 int effectiveServerPort = config.ServerPort > 0 ? config.ServerPort : mLaunch.ServerPort;
@@ -1160,11 +1167,36 @@ namespace CL.Core.Services
             return BitConverter.ToString(hash).Replace("-", "").ToLowerInvariant();
         }
 
+        private static readonly string[] ModpackGameSubfolders =
+        {
+            "mods",
+            "saves",
+            "resourcepacks",
+            "texturepacks",
+            "shaderpacks"
+        };
+
         public static string GetModpackGameDirectory(string modpackPath)
         {
             string primary = Path.Combine(modpackPath, "override");
+            if (Directory.Exists(primary))
+                return primary;
+
             string secondary = Path.Combine(modpackPath, "overrides");
-            return !Directory.Exists(primary) && Directory.Exists(secondary) ? secondary : primary;
+            if (Directory.Exists(secondary))
+                return secondary;
+
+            string dotMinecraft = Path.Combine(modpackPath, ".minecraft");
+            if (Directory.Exists(dotMinecraft))
+                return dotMinecraft;
+
+            if (Directory.Exists(modpackPath) &&
+                ModpackGameSubfolders.Any(folder => Directory.Exists(Path.Combine(modpackPath, folder))))
+            {
+                return modpackPath;
+            }
+
+            return primary;
         }
 
         public static string GetResourcePacksFolder(string? loader) =>

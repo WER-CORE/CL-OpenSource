@@ -24,7 +24,8 @@ namespace CL.Core.Services
         public const string MinecraftVersion = "b1.7.3";
         public const byte HomeSelectionType = 6;
         internal const int PreferredJavaMajor = 21;
-        internal const int MaxJavaMajor = 25; // Minecraft's legacy client uses the Applet API, removed in Java 26.
+        internal const int MaxJavaMajor = 25;
+        internal const long MinJvmLibraryBytes = 900 * 1024;
         private const string MetaUrl = "https://meta.babric.glass-launcher.net/v2/versions/loader";
         private const string ProfilePrefix = "babric-loader-";
         private const string UpstreamPrefix = "fabric-loader-";
@@ -121,17 +122,32 @@ namespace CL.Core.Services
             await installLock.WaitAsync(token).ConfigureAwait(false);
             try
             {
+                string runtimeRoot = Path.Combine(launcher.MinecraftPath.Runtime, Java21Component);
+                string java21 = launcher.JavaPathResolver.GetJavaBinaryPath(new JavaVersion(Java21Component), launcher.RulesContext);
+                CleanupCorruptedRuntimeDirectory(runtimeRoot, java21);
+
                 string? installed = FindInstalledProfile(launcher.MinecraftPath, MinecraftVersion, loaderVersion);
-                if (installed != null && UsesPrismLwjgl(ReadProfile(launcher.MinecraftPath, installed)))
+                if (installed != null)
                 {
-                    string java21 = launcher.JavaPathResolver.GetJavaBinaryPath(new JavaVersion(Java21Component), launcher.RulesContext);
-                    if (!File.Exists(java21))
-                        await launcher.InstallAsync(installed, token).ConfigureAwait(false);
-                    return installed;
+                    var installedProfile = ReadProfile(launcher.MinecraftPath, installed);
+                    if (UsesPrismLwjgl(installedProfile))
+                    {
+                        bool needsJava8 = NeedsLegacyJava8(installedProfile);
+                        if (!HasCompatibleJava(launcher.MinecraftPath.BasePath, needsJava8) && !IsJavaRuntimeIntact(java21))
+                        {
+                            await launcher.InstallAsync(installed, token).ConfigureAwait(false);
+                            if (CleanupCorruptedRuntimeDirectory(runtimeRoot, java21) && !HasCompatibleJava(launcher.MinecraftPath.BasePath, needsJava8))
+                                await launcher.InstallAsync(installed, token).ConfigureAwait(false);
+                        }
+                        return installed;
+                    }
                 }
 
                 string profileName = await WriteProfileAsync(launcher.MinecraftPath, loaderVersion!, token);
                 await launcher.InstallAsync(profileName, token);
+                if (CleanupCorruptedRuntimeDirectory(runtimeRoot, java21) && !HasCompatibleJava(launcher.MinecraftPath.BasePath, false))
+                    await launcher.InstallAsync(profileName, token).ConfigureAwait(false);
+
                 if (!HistoricalVersionInstallerService.TryValidateInstallation(profileName, launcher.MinecraftPath, out string? error))
                     throw new InvalidOperationException(error);
 
@@ -233,12 +249,111 @@ namespace CL.Core.Services
             return File.Exists(file) ? JObject.Parse(File.ReadAllText(file)) : null;
         }
 
+        internal static bool NeedsLegacyJava8(JObject? profile) =>
+            OperatingSystem.IsLinux() && !UsesPrismLwjgl(profile) &&
+            profile?["libraries"] is JArray libraries && libraries.OfType<JObject>().Any(IsLwjglLibrary);
+
+        internal static bool HasCompatibleJava(string basePath, bool needsJava8)
+        {
+            int maxVersion = needsJava8 ? 8 : MaxJavaMajor;
+            return JavaLocator.Detect(basePath).Any(java =>
+                java.MajorVersion >= 8 &&
+                java.MajorVersion <= maxVersion &&
+                IsJavaRuntimeIntact(java.Executable));
+        }
+
+        internal static bool IsJavaRuntimeIntact(string? javaExecutable)
+        {
+            if (string.IsNullOrWhiteSpace(javaExecutable) || !File.Exists(javaExecutable))
+                return false;
+
+            try
+            {
+                if (new FileInfo(javaExecutable).Length <= 0)
+                    return false;
+
+                string? jvmLib = FindJvmLibraryPath(javaExecutable);
+                return jvmLib != null && new FileInfo(jvmLib).Length > MinJvmLibraryBytes;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        internal static bool CleanupCorruptedRuntimeDirectory(string runtimeRoot, string? expectedExecutable = null)
+        {
+            if (string.IsNullOrWhiteSpace(runtimeRoot) || !Directory.Exists(runtimeRoot))
+                return false;
+
+            string? executable = !string.IsNullOrWhiteSpace(expectedExecutable) && File.Exists(expectedExecutable)
+                ? expectedExecutable
+                : FindRuntimeExecutable(runtimeRoot);
+
+            if (IsJavaRuntimeIntact(executable))
+                return false;
+
+            try
+            {
+                Directory.Delete(runtimeRoot, recursive: true);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private static string? FindRuntimeExecutable(string runtimeRoot)
+        {
+            try
+            {
+                return Directory.EnumerateFiles(runtimeRoot, JavaLocator.ExecutableName, SearchOption.AllDirectories)
+                    .FirstOrDefault();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                return null;
+            }
+        }
+
+        private static string? FindJvmLibraryPath(string javaExecutable)
+        {
+            string? binDir = Path.GetDirectoryName(javaExecutable);
+            if (string.IsNullOrEmpty(binDir))
+                return null;
+
+            string? javaHome = Path.GetDirectoryName(binDir);
+            var candidates = new List<string>
+            {
+                Path.Combine(binDir, "server", "jvm.dll"),
+                Path.Combine(binDir, "client", "jvm.dll")
+            };
+
+            if (!string.IsNullOrEmpty(javaHome))
+            {
+                candidates.Add(Path.Combine(javaHome, "jre", "bin", "server", "jvm.dll"));
+                candidates.Add(Path.Combine(javaHome, "jre", "bin", "client", "jvm.dll"));
+                candidates.Add(Path.Combine(javaHome, "lib", "server", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "lib", "client", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "lib", "server", "libjvm.dylib"));
+                candidates.Add(Path.Combine(javaHome, "lib", "amd64", "server", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "lib", "aarch64", "server", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "jre", "lib", "amd64", "server", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "jre", "lib", "aarch64", "server", "libjvm.so"));
+                candidates.Add(Path.Combine(javaHome, "jre", "lib", "server", "libjvm.dylib"));
+            }
+
+            return candidates.FirstOrDefault(File.Exists);
+        }
+
         internal static void ConfigureJava(MinecraftPath path, string profilePath, MLaunchOption options)
         {
+            CleanupCorruptedRuntimeDirectory(Path.Combine(path.Runtime, Java21Component));
+
             var requirement = HistoricalLaunchCompatibilityService.ReadJavaRequirement(profilePath, path.Library);
             var profile = JObject.Parse(File.ReadAllText(profilePath));
-            bool needsJava8 = OperatingSystem.IsLinux() && !UsesPrismLwjgl(profile) &&
-                profile["libraries"] is JArray libraries && libraries.OfType<JObject>().Any(IsLwjglLibrary);
+            bool needsJava8 = NeedsLegacyJava8(profile);
             if (needsJava8)
                 requirement = requirement with { MajorVersion = 8, AdvisedMaxVersion = 8 };
 
@@ -250,7 +365,9 @@ namespace CL.Core.Services
             var arch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture;
             bool rosetta = HistoricalLaunchCompatibilityService.IsRosetta2Installed();
             bool IsSupported(JavaInstallation java) =>
-                java.MajorVersion >= requirement.MinVersion && java.MajorVersion <= requirement.AdvisedMaxVersion;
+                java.MajorVersion >= requirement.MinVersion &&
+                java.MajorVersion <= requirement.AdvisedMaxVersion &&
+                IsJavaRuntimeIntact(java.Executable);
 
             JavaSelectionResult selection;
             if (!string.IsNullOrWhiteSpace(options.JavaPath))
@@ -293,24 +410,30 @@ namespace CL.Core.Services
         {
             string resources = Path.Combine(gameDirectory, "resources");
             string assetIndex = Path.Combine(path.Assets, "indexes", "pre-1.6.json");
-            var index = JObject.Parse(await File.ReadAllTextAsync(assetIndex, token).ConfigureAwait(false));
-            if (index["objects"] is JObject assets)
+            if (File.Exists(assetIndex))
             {
-                foreach (var entry in assets.Properties())
+                var index = JObject.Parse(await File.ReadAllTextAsync(assetIndex, token).ConfigureAwait(false));
+                if (index["objects"] is JObject assets)
                 {
-                    token.ThrowIfCancellationRequested();
-                    string? hash = (string?)entry.Value["hash"];
-                    if (hash?.Length != 40 || !hash.All(Uri.IsHexDigit) ||
-                        !entry.Name.Split('/').All(HistoricalVersionInstallerService.IsSafeVersionId))
-                        continue;
+                    foreach (var entry in assets.Properties())
+                    {
+                        token.ThrowIfCancellationRequested();
+                        string? hash = (string?)entry.Value["hash"];
+                        if (hash?.Length != 40 || !hash.All(Uri.IsHexDigit) ||
+                            !entry.Name.Split('/').All(HistoricalVersionInstallerService.IsSafeVersionId))
+                            continue;
 
-                    string destination = Path.Combine(resources, entry.Name.Replace('/', Path.DirectorySeparatorChar));
-                    if (File.Exists(destination))
-                        continue;
+                        string destination = Path.Combine(resources, entry.Name.Replace('/', Path.DirectorySeparatorChar));
+                        if (File.Exists(destination))
+                            continue;
 
-                    string source = Path.Combine(path.Assets, "objects", hash[..2], hash);
-                    byte[] bytes = await File.ReadAllBytesAsync(source, token).ConfigureAwait(false);
-                    await AtomicFileWriter.WriteAllBytesAtomicAsync(destination, bytes, token).ConfigureAwait(false);
+                        string source = Path.Combine(path.Assets, "objects", hash[..2], hash);
+                        if (!File.Exists(source))
+                            continue;
+
+                        byte[] bytes = await File.ReadAllBytesAsync(source, token).ConfigureAwait(false);
+                        await AtomicFileWriter.WriteAllBytesAtomicAsync(destination, bytes, token).ConfigureAwait(false);
+                    }
                 }
             }
 

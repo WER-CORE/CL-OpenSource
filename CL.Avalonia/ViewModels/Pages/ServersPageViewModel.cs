@@ -392,7 +392,7 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
 
             bool useBabric = BabricService.IsProfileName(version) ||
                 (string.Equals(version, "Beta 1.7.3", StringComparison.OrdinalIgnoreCase) || BabricService.SupportsMinecraft(version)) &&
-                SettingsManager.Default.LastSelectedType == HomePageViewModel.BabricSelectionType;
+                SettingsManager.Default.LastSelectedType == BabricService.HomeSelectionType;
             string? babricLoader = useBabric
                 ? BabricService.GetLoaderVersion(version) ?? SettingsManager.Default.LastSelectedModVersion
                 : null;
