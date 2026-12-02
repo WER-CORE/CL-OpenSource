@@ -159,6 +159,99 @@ public sealed class BabricTests : IDisposable
         Assert.Equal(new byte[] { 5 }, await File.ReadAllBytesAsync(Path.Combine(music, "b.ogg")));
         Assert.False(File.Exists(Path.Combine(directory, "escape")));
         Assert.Equal(directory, options.ArgumentDictionary["game_directory"]);
+        Assert.Equal(Path.Combine(directory, "resources"), options.ArgumentDictionary["game_assets"]);
+    }
+
+    [Fact]
+    public async Task PrepareGameDirectoryHandlesMissingAssetIndexAndMissingObjects()
+    {
+        var path = new MinecraftPath(_root);
+        string missingIndexDir = Path.Combine(_root, "MissingIndexInstance");
+        var missingIndexOptions = new MLaunchOption();
+
+        await BabricService.PrepareGameDirectoryAsync(path, missingIndexDir, missingIndexOptions, CancellationToken.None);
+
+        Assert.Equal(missingIndexDir, missingIndexOptions.ArgumentDictionary["game_directory"]);
+        Assert.Equal(Path.Combine(missingIndexDir, "resources"), missingIndexOptions.ArgumentDictionary["game_assets"]);
+
+        string index = Path.Combine(path.Assets, "indexes", "pre-1.6.json");
+        const string missingHash = "1111111111111111111111111111111111111111";
+        const string presentHash = "2222222222222222222222222222222222222222";
+        string presentSource = Path.Combine(path.Assets, "objects", presentHash[..2], presentHash);
+        Directory.CreateDirectory(Path.GetDirectoryName(index)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(presentSource)!);
+        await File.WriteAllBytesAsync(presentSource, new byte[] { 9, 8, 7 });
+        await File.WriteAllTextAsync(index, $$"""
+            { "objects": {
+                "sound/missing.ogg": { "hash": "{{missingHash}}" },
+                "sound/present.ogg": { "hash": "{{presentHash}}" }
+            } }
+            """);
+
+        string partialDir = Path.Combine(_root, "PartialAssetsInstance");
+        var partialOptions = new MLaunchOption();
+
+        await BabricService.PrepareGameDirectoryAsync(path, partialDir, partialOptions, CancellationToken.None);
+
+        Assert.False(File.Exists(Path.Combine(partialDir, "resources", "sound", "missing.ogg")));
+        Assert.Equal(new byte[] { 9, 8, 7 }, await File.ReadAllBytesAsync(Path.Combine(partialDir, "resources", "sound", "present.ogg")));
+        Assert.Equal(partialDir, partialOptions.ArgumentDictionary["game_directory"]);
+        Assert.Equal(Path.Combine(partialDir, "resources"), partialOptions.ArgumentDictionary["game_assets"]);
+    }
+
+    [Fact]
+    public void GetModpackGameDirectorySupportsOverrideDotMinecraftRootAndEmptyLayouts()
+    {
+        string emptyPack = Path.Combine(_root, "pack-empty");
+        Directory.CreateDirectory(emptyPack);
+        Assert.Equal(Path.Combine(emptyPack, "override"), ModpackService.GetModpackGameDirectory(emptyPack));
+
+        string overridePack = Path.Combine(_root, "pack-override");
+        Directory.CreateDirectory(Path.Combine(overridePack, "override"));
+        Assert.Equal(Path.Combine(overridePack, "override"), ModpackService.GetModpackGameDirectory(overridePack));
+
+        string overridesPack = Path.Combine(_root, "pack-overrides");
+        Directory.CreateDirectory(Path.Combine(overridesPack, "overrides"));
+        Assert.Equal(Path.Combine(overridesPack, "overrides"), ModpackService.GetModpackGameDirectory(overridesPack));
+
+        string bothOverridesPack = Path.Combine(_root, "pack-both");
+        Directory.CreateDirectory(Path.Combine(bothOverridesPack, "override"));
+        Directory.CreateDirectory(Path.Combine(bothOverridesPack, "overrides"));
+        Assert.Equal(Path.Combine(bothOverridesPack, "override"), ModpackService.GetModpackGameDirectory(bothOverridesPack));
+
+        string dotMinecraftPack = Path.Combine(_root, "pack-dotmc");
+        Directory.CreateDirectory(Path.Combine(dotMinecraftPack, ".minecraft"));
+        Assert.Equal(Path.Combine(dotMinecraftPack, ".minecraft"), ModpackService.GetModpackGameDirectory(dotMinecraftPack));
+
+        string rootModsPack = Path.Combine(_root, "pack-root-mods");
+        Directory.CreateDirectory(Path.Combine(rootModsPack, "mods"));
+        Assert.Equal(rootModsPack, ModpackService.GetModpackGameDirectory(rootModsPack));
+    }
+
+    [Fact]
+    public void JavaRuntimeIntegrityRejectsCorruptedJvmAndCleansRuntimeDirectory()
+    {
+        string runtimeRoot = Path.Combine(_root, "runtime", "java-runtime-delta");
+        string binDir = Path.Combine(runtimeRoot, "windows-x64", "bin");
+        string serverDir = Path.Combine(binDir, "server");
+        Directory.CreateDirectory(serverDir);
+
+        string javaExe = Path.Combine(binDir, JavaLocator.ExecutableName);
+        string jvmDll = Path.Combine(serverDir, "jvm.dll");
+        File.WriteAllBytes(javaExe, new byte[4096]);
+        File.WriteAllBytes(jvmDll, Array.Empty<byte>());
+
+        Assert.False(BabricService.IsJavaRuntimeIntact(javaExe));
+        Assert.True(BabricService.CleanupCorruptedRuntimeDirectory(runtimeRoot, javaExe));
+        Assert.False(Directory.Exists(runtimeRoot));
+
+        Directory.CreateDirectory(serverDir);
+        File.WriteAllBytes(javaExe, new byte[4096]);
+        File.WriteAllBytes(jvmDll, new byte[BabricService.MinJvmLibraryBytes + 1]);
+
+        Assert.True(BabricService.IsJavaRuntimeIntact(javaExe));
+        Assert.False(BabricService.CleanupCorruptedRuntimeDirectory(runtimeRoot, javaExe));
+        Assert.True(Directory.Exists(runtimeRoot));
     }
 
     private static string ProfileJson(string id) => $$"""

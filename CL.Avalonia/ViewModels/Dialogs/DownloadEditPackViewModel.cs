@@ -667,6 +667,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
 
             int total = mods.Count;
             int completed = 0;
+            string basePath = ModpackService.GetModpackGameDirectory(CurrentModpack.Path ?? "");
 
             foreach (var mod in mods)
             {
@@ -680,7 +681,6 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
                     _ => "mods"
                 };
 
-                string basePath = ModpackService.GetModpackGameDirectory(CurrentModpack.Path ?? "");
                 string targetDir = Path.Combine(basePath, subFolder);
 
                 Directory.CreateDirectory(targetDir);

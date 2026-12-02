@@ -57,15 +57,6 @@ public partial class HomePageViewModel : ObservableObject
     [ObservableProperty] private string _vanillaSearchText = string.Empty;
     [ObservableProperty] private string _optifineSearchText = string.Empty;
 
-    public const byte BabricSelectionType = BabricService.HomeSelectionType;
-    private const string BabricAutoVersion = "Auto";
-    private readonly BabricService _babric = new();
-    public ObservableCollection<string> BabricLoaderVersions { get; } = new();
-
-    [ObservableProperty] private string? _selectedBabricLoaderVersion;
-    [ObservableProperty] private bool _isLoadingBabricVersions;
-    public string BabricLoaderLabel => LocalizationManager.GetString("Modpacks.ModpackLoaderVersion", "Версія ядра");
-
     public ObservableCollection<string> VanillaVersions { get; } = new();
     public ObservableCollection<string> OptifineMinecraftVersions { get; } = new();
     public ObservableCollection<string> OptifineModVersions { get; } = new();
@@ -151,6 +142,12 @@ public partial class HomePageViewModel : ObservableObject
         }
 
         int savedType = SettingsManager.Default.LastSelectedType;
+        if (savedType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            savedType = 1;
+        }
+
         if (savedType == 1)
         {
             SelectedLoaderType = 1;
@@ -161,11 +158,14 @@ public partial class HomePageViewModel : ObservableObject
             SelectedLoaderType = 5;
             _ = LoadOptifineVersionsAsync();
         }
-        else if (savedType == BabricSelectionType)
-        {
-            SelectedLoaderType = BabricSelectionType;
-            SelectedBabricLoaderVersion = SettingsManager.Default.LastSelectedModVersion ?? BabricAutoVersion;
-        }
+    }
+
+    private static void ResetUnsupportedHomeSelection()
+    {
+        SettingsManager.Default.LastSelectedType = 1;
+        SettingsManager.Default.LastSelectedVersion = null;
+        SettingsManager.Default.LastSelectedModVersion = null;
+        SettingsManager.Save();
     }
 
     private void OnAccountChanged(ProfileItem? profile, MSession? session)
@@ -186,7 +186,7 @@ public partial class HomePageViewModel : ObservableObject
 
     partial void OnSelectedVanillaVersionChanged(string? value)
     {
-        if (value != null && SelectedLoaderType != BabricSelectionType) UpdatePlayButtonText(1, value);
+        if (value != null) UpdatePlayButtonText(1, value);
     }
 
     partial void OnSelectedOptifineMinecraftVersionChanged(string? value)
@@ -197,13 +197,7 @@ public partial class HomePageViewModel : ObservableObject
 
     partial void OnSelectedOptifineModVersionChanged(string? value)
     {
-        if (value != null && SelectedLoaderType != BabricSelectionType) UpdatePlayButtonText(5, value);
-    }
-
-    partial void OnSelectedBabricLoaderVersionChanged(string? value)
-    {
-        if (value != null && SelectedLoaderType == BabricSelectionType)
-            UpdatePlayButtonText(BabricSelectionType, value);
+        if (value != null) UpdatePlayButtonText(5, value);
     }
 
     private void TriggerVanillaReload(int debounceMs = 0)
@@ -306,14 +300,6 @@ public partial class HomePageViewModel : ObservableObject
             SettingsManager.Default.LastSelectedType = 1;
             SettingsManager.Save();
         }
-        else if (type == BabricSelectionType)
-        {
-            PlayButtonText = string.Format(template, $"Babric {BabricService.MinecraftVersion}");
-            SettingsManager.Default.LastSelectedVersion = BabricService.MinecraftVersion;
-            SettingsManager.Default.LastSelectedModVersion = version;
-            SettingsManager.Default.LastSelectedType = BabricSelectionType;
-            SettingsManager.Save();
-        }
         else if (type == 5)
         {
             string? mcVer = SelectedOptifineMinecraftVersion;
@@ -378,26 +364,28 @@ public partial class HomePageViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(VanillaBadgeText));
         OnPropertyChanged(nameof(OptifineBadgeText));
-        OnPropertyChanged(nameof(BabricLoaderLabel));
         int savedType = SettingsManager.Default.LastSelectedType;
+        if (savedType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            savedType = 1;
+        }
+
         string? savedVer = SettingsManager.Default.LastSelectedVersion;
         string? savedModVer = SettingsManager.Default.LastSelectedModVersion;
 
         if (savedType != 0 && !string.IsNullOrEmpty(savedVer))
         {
             SelectedLoaderType = (byte)savedType;
-            string displayVer = savedType switch
-            {
-                BabricSelectionType => $"Babric {BabricService.MinecraftVersion}",
-                5 when !string.IsNullOrEmpty(savedModVer) => savedModVer,
-                _ => savedVer
-            };
+            string displayVer = savedType == 5 && !string.IsNullOrEmpty(savedModVer)
+                ? savedModVer
+                : savedVer;
             PlayButtonText = string.Format(LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), displayVer);
         }
         else
         {
             PlayButtonText = LocalizationManager.GetString("GameLaunch.PlayBtnSelect", "ОБЕРІТЬ ВЕРСІЮ");
-            SelectedLoaderType = 0;
+            SelectedLoaderType = savedType == 1 ? (byte)1 : (byte)0;
         }
     }
 
@@ -414,44 +402,6 @@ public partial class HomePageViewModel : ObservableObject
             SelectedLoaderType = 5;
             await LoadOptifineVersionsAsync();
         }
-        else if (BabricService.IsLoader(loaderTypeString))
-        {
-            SelectedLoaderType = BabricSelectionType;
-            string preferredVersion = SelectedBabricLoaderVersion ?? BabricAutoVersion;
-            UpdatePlayButtonText(BabricSelectionType, preferredVersion);
-            await LoadBabricVersionsAsync(preferredVersion);
-        }
-    }
-
-    private async Task LoadBabricVersionsAsync(string preferredVersion)
-    {
-        IsLoadingBabricVersions = true;
-        var versions = new List<string> { BabricAutoVersion };
-        try
-        {
-            if (SettingsManager.Default.OfflineModLauncher || !NetworkInterface.GetIsNetworkAvailable())
-            {
-                string root = SettingsManager.Default.PathLacunher;
-                if (string.IsNullOrWhiteSpace(root)) root = PlatformPaths.DefaultLauncherPath();
-                var path = new MinecraftPath(root);
-                versions.AddRange(await Task.Run(() => BabricService.GetInstalledLoaderVersions(path)));
-            }
-            else
-            {
-                versions.AddRange(await _babric.GetLoaderVersionsAsync(BabricService.MinecraftVersion));
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Babric Meta: {ex.Message}");
-        }
-        finally
-        {
-            if (!versions.Contains(preferredVersion)) versions.Add(preferredVersion);
-            UpdateCollection(BabricLoaderVersions, versions);
-            SelectedBabricLoaderVersion = preferredVersion;
-            IsLoadingBabricVersions = false;
-        }
     }
 
     [RelayCommand]
@@ -459,6 +409,12 @@ public partial class HomePageViewModel : ObservableObject
     {
         if (SelectedLoaderType == 0)
             SelectedLoaderType = (byte)SettingsManager.Default.LastSelectedType;
+
+        if (SelectedLoaderType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            SelectedLoaderType = 1;
+        }
 
         if (SelectedLoaderType == 0) return;
 
@@ -502,10 +458,6 @@ public partial class HomePageViewModel : ObservableObject
             else if (SelectedLoaderType == 5 && !string.IsNullOrEmpty(SelectedOptifineMinecraftVersion))
             {
                 await _gameLaunchService.LaunchGameAsync(LoaderType.Optifine, SelectedOptifineMinecraftVersion, SelectedOptifineModVersion, config);
-            }
-            else if (SelectedLoaderType == BabricSelectionType)
-            {
-                await _gameLaunchService.LaunchGameAsync(LoaderType.Babric, BabricService.MinecraftVersion, SelectedBabricLoaderVersion, config);
             }
         }
         catch (Exception ex)
