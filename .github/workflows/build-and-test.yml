@@ -10,17 +10,17 @@ jobs:
   build-linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
           dotnet-quality: 'preview'
@@ -50,7 +50,7 @@ jobs:
               -C ./staging CLegendaryLauncher-linux-x64
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CLegendaryLauncher-linux-x64
           path: ./CLegendaryLauncher-linux-x64.tar.gz
@@ -60,17 +60,17 @@ jobs:
   build-macos:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
           dotnet-quality: 'preview'
@@ -92,7 +92,7 @@ jobs:
           ditto -c -k --sequesterRsrc ./publish/osx-arm64 ./CLegendaryLauncher-osx-arm64.zip
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CLegendaryLauncher-osx-arm64
           path: ./CLegendaryLauncher-osx-arm64.zip
@@ -102,17 +102,17 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
 
       - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
           dotnet-quality: 'preview'
@@ -135,7 +135,7 @@ jobs:
           Compress-Archive -Path ./publish/win-x64/* -DestinationPath ./CLegendaryLauncher-win-x64.zip -Force
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: CLegendaryLauncher-win-x64
           path: ./CLegendaryLauncher-win-x64.zip

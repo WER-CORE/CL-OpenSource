@@ -30,8 +30,8 @@
 		<PackageReference Include="Mono.Nat" Version="3.0.4" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageReference Include="Optifine.Installer" Version="1.0.1" />
-		<PackageReference Include="Sentry" Version="7.0.1" />
-		<PackageReference Include="SharpCompress" Version="0.50.11" />
+		<PackageReference Include="Sentry" Version="7.1.0" />
+		<PackageReference Include="SharpCompress" Version="0.50.12" />
 		<PackageReference Include="XboxAuthNet.Game.Msal" Version="0.2.0" />
 	</ItemGroup>
 
