@@ -45,6 +45,9 @@
       <li xml:lang="fr">Prise en charge complète des chargeurs Vanilla, Fabric, Forge, NeoForge et Quilt</li>
       <li xml:lang="cs">Plná podpora pro zavaděče Vanilla, Fabric, Forge, NeoForge a Quilt</li>
 
+      <li>Babric for Minecraft Beta 1.7.3</li>
+      <li xml:lang="uk">Babric для Minecraft Beta 1.7.3</li>
+
       <li>Integrated Modpack manager supporting CurseForge and local archives</li>
       <li xml:lang="uk">Вбудований менеджер модпаків із підтримкою CurseForge та локальних архівів</li>
       <li xml:lang="be">Убудаваны менеджар модпакаў з падтрымкай CurseForge і лакальных архіваў</li>

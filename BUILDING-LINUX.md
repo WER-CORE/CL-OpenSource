@@ -74,3 +74,7 @@ DOTNET_ROLL_FORWARD=Major dotnet run --project CL.Avalonia
 ## Історична довідка щодо міграції з WPF
 
 Застарілий WPF-інтерфейс повністю видалено з репозиторію; актуальний кросплатформений UI працює на `CL.Avalonia` + `CL.Core` (включаючи `IStorageProvider`, кросплатформений запуск і міграцію старих налаштувань).
+
+## Babric на Linux
+
+Лаунчер встановлює Java 21 для Babric. Minecraft Beta 1.7.3 можна запускати на Java 8–25, якщо вибрана збірка підтримує цю версію Java. У Linux також потрібна команда `xrandr` у доступному середовищі X11 або XWayland. На Arch Linux її надає пакет `xorg-xrandr`, на Debian і Ubuntu — `x11-xserver-utils`.

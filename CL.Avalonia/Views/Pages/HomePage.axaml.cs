@@ -79,13 +79,13 @@ public partial class HomePage : UserControl
     private void RestoreSavedLoaderIcon()
     {
         int savedType = SettingsManager.Default.LastSelectedType;
-        if (savedType == 1 && IconSelectVersion_Copy?.Source != null)
-        {
-            IconSelectVersion.Source = IconSelectVersion_Copy.Source;
-        }
-        else if (savedType == 5 && IconSelectVersion_Copy2?.Source != null)
+        if (savedType == 5 && IconSelectVersion_Copy2?.Source != null)
         {
             IconSelectVersion.Source = IconSelectVersion_Copy2.Source;
+        }
+        else if (IconSelectVersion_Copy?.Source != null)
+        {
+            IconSelectVersion.Source = IconSelectVersion_Copy.Source;
         }
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -770,8 +770,7 @@ public partial class HomePage : UserControl
     public void SelectVersionRedirect_PointerPressed(object? sender, PointerPressedEventArgs? e)
     {
         AvaloniaSoundService.Click();
-        GetService<Input.Gamepad.FocusScopeTrap>()?.PopScope(VersionSelectorPopupArea);
-        SelectVersionTypeGird.IsVisible = false;
+        _ = CloseVersionMenuAsync();
         ModPacksRequested?.Invoke(this, true);
     }
 

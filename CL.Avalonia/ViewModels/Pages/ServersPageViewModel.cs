@@ -390,7 +390,14 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
                 return;
             }
 
-            if (_lastActionService != null)
+            bool useBabric = BabricService.IsProfileName(version) ||
+                (string.Equals(version, "Beta 1.7.3", StringComparison.OrdinalIgnoreCase) || BabricService.SupportsMinecraft(version)) &&
+                SettingsManager.Default.LastSelectedType == BabricService.HomeSelectionType;
+            string? babricLoader = useBabric
+                ? BabricService.GetLoaderVersion(version) ?? SettingsManager.Default.LastSelectedModVersion
+                : null;
+
+            if (_lastActionService != null && !useBabric)
             {
                 var action = new Dictionary<string, string>
                 {
@@ -424,7 +431,8 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
                 ServerName = serverName
             });
 
-            await launchService.LaunchGameAsync(LoaderType.Vanilla, version, null, config);
+            await launchService.LaunchGameAsync(useBabric ? LoaderType.Babric : LoaderType.Vanilla,
+                useBabric ? BabricService.MinecraftVersion : version, babricLoader, config);
         }
         catch (Exception ex)
         {
@@ -864,7 +872,7 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
                 targetWorld.ModpackName = GameLaunchService.ActiveModpackName;
             }
 
-            if (!IsP2PVersionSupported(gameVersion))
+            if (BabricService.IsLoader(loaderType) || !IsP2PVersionSupported(gameVersion))
             {
                 ShowNotification(
                     LocalizationManager.GetString("Dialogs.Alert", "Увага"),
@@ -965,7 +973,7 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
             var (payload, success, error) = await _p2pManager.ValidateRoomCodeAsync(InputRoomCode);
             if (success && payload != null)
             {
-                if (!IsP2PVersionSupported(payload.GameVersion))
+                if (BabricService.IsLoader(payload.LoaderType) || !IsP2PVersionSupported(payload.GameVersion))
                 {
                     IsGuestRoomFound = false;
                     _guestPayload = null;
@@ -1022,7 +1030,7 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
     {
         if (_guestPayload == null) return;
 
-        if (!IsP2PVersionSupported(_guestPayload.GameVersion))
+        if (BabricService.IsLoader(_guestPayload.LoaderType) || !IsP2PVersionSupported(_guestPayload.GameVersion))
         {
             ShowNotification(
                 LocalizationManager.GetString("Dialogs.Alert", "Увага"),

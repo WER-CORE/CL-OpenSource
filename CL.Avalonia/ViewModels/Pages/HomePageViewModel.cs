@@ -142,6 +142,12 @@ public partial class HomePageViewModel : ObservableObject
         }
 
         int savedType = SettingsManager.Default.LastSelectedType;
+        if (savedType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            savedType = 1;
+        }
+
         if (savedType == 1)
         {
             SelectedLoaderType = 1;
@@ -152,6 +158,14 @@ public partial class HomePageViewModel : ObservableObject
             SelectedLoaderType = 5;
             _ = LoadOptifineVersionsAsync();
         }
+    }
+
+    private static void ResetUnsupportedHomeSelection()
+    {
+        SettingsManager.Default.LastSelectedType = 1;
+        SettingsManager.Default.LastSelectedVersion = null;
+        SettingsManager.Default.LastSelectedModVersion = null;
+        SettingsManager.Save();
     }
 
     private void OnAccountChanged(ProfileItem? profile, MSession? session)
@@ -351,19 +365,27 @@ public partial class HomePageViewModel : ObservableObject
         OnPropertyChanged(nameof(VanillaBadgeText));
         OnPropertyChanged(nameof(OptifineBadgeText));
         int savedType = SettingsManager.Default.LastSelectedType;
+        if (savedType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            savedType = 1;
+        }
+
         string? savedVer = SettingsManager.Default.LastSelectedVersion;
         string? savedModVer = SettingsManager.Default.LastSelectedModVersion;
 
         if (savedType != 0 && !string.IsNullOrEmpty(savedVer))
         {
             SelectedLoaderType = (byte)savedType;
-            string displayVer = (savedType == 5 && !string.IsNullOrEmpty(savedModVer)) ? savedModVer : savedVer;
+            string displayVer = savedType == 5 && !string.IsNullOrEmpty(savedModVer)
+                ? savedModVer
+                : savedVer;
             PlayButtonText = string.Format(LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), displayVer);
         }
         else
         {
             PlayButtonText = LocalizationManager.GetString("GameLaunch.PlayBtnSelect", "ОБЕРІТЬ ВЕРСІЮ");
-            SelectedLoaderType = 0;
+            SelectedLoaderType = savedType == 1 ? (byte)1 : (byte)0;
         }
     }
 
@@ -387,6 +409,12 @@ public partial class HomePageViewModel : ObservableObject
     {
         if (SelectedLoaderType == 0)
             SelectedLoaderType = (byte)SettingsManager.Default.LastSelectedType;
+
+        if (SelectedLoaderType == BabricService.HomeSelectionType)
+        {
+            ResetUnsupportedHomeSelection();
+            SelectedLoaderType = 1;
+        }
 
         if (SelectedLoaderType == 0) return;
 
@@ -490,6 +518,10 @@ public partial class HomePageViewModel : ObservableObject
                 string verName = Path.GetFileName(dir);
                 if (string.IsNullOrEmpty(keyword) || verName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (BabricService.IsProfileName(verName) || (BabricService.GetLoaderVersion(verName) != null &&
+                        BabricService.IsBabricProfile(Path.Combine(dir, $"{verName}.json"))))
+                        continue;
+
                     localVersions.Add(verName);
                 }
             }
@@ -710,6 +742,7 @@ public partial class HomePageViewModel : ObservableObject
                     var item = new HistoryActionItemViewModel(
                         action,
                         onPlayServer: (ver, ip, port) => _ = LaunchDirectGameAsync(LoaderType.Vanilla, ver, null, ip, port),
+                        onPlayBabric: (ver, loaderVersion, ip, port) => _ = LaunchDirectGameAsync(LoaderType.Babric, ver, loaderVersion, ip, port),
                         onPlayOptifine: (ver, modVer) => _ = LaunchDirectGameAsync(LoaderType.Optifine, ver, modVer),
                         onPlayVanilla: ver => _ = LaunchDirectGameAsync(LoaderType.Vanilla, ver, null)
                     );
