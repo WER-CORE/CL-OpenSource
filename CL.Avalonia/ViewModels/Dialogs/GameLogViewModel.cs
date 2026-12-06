@@ -49,10 +49,12 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGeminiProvider))]
     [NotifyPropertyChangedFor(nameof(IsOllamaProvider))]
-    private int _selectedProviderIndex = 0;
+    [NotifyPropertyChangedFor(nameof(IsGroqProvider))]
+    private int _selectedProviderIndex = (int)AiProvider.Gemini;
 
-    public bool IsGeminiProvider => SelectedProviderIndex == 0;
-    public bool IsOllamaProvider => SelectedProviderIndex == 1;
+    public bool IsGeminiProvider => SelectedProviderIndex == (int)AiProvider.Gemini;
+    public bool IsOllamaProvider => SelectedProviderIndex == (int)AiProvider.Ollama;
+    public bool IsGroqProvider => SelectedProviderIndex == (int)AiProvider.Groq;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLauncherApiSelected))]
@@ -62,6 +64,9 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _customApiKey = string.Empty;
+
+    [ObservableProperty]
+    private string _groqApiKey = string.Empty;
 
     [ObservableProperty]
     private string _ollamaModel = "llama3";
@@ -79,6 +84,8 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _aiProviderTitle = "Нейроядро Агента (Провайдер)";
     [ObservableProperty] private string _aiProviderGemini = "Google Gemini 2.5 Flash(Хмарне ядро)";
     [ObservableProperty] private string _aiProviderOllama = "Ollama (Локальне ядро)";
+    [ObservableProperty] private string _groqCloudNotice = "Groq отримує фрагмент журналу та ваш коментар для аналізу.";
+    [ObservableProperty] private string _btnOpenGroqConsole = "Відкрити Groq Console";
     [ObservableProperty] private string _aiApiKeyTitle = "Ключ доступу до ШІ (API Key)";
     [ObservableProperty] private string _aiCustomKeyRadio = "Використати власний ключ Gemini (Рекомендовано)";
     [ObservableProperty] private string _aiLauncherKeyRadio = "Використати систему CL Launcher";
@@ -147,6 +154,8 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
         AiProviderTitle = LocalizationManager.GetString("AI.AiProviderTitle", "Нейроядро Агента (Провайдер)");
         AiProviderGemini = LocalizationManager.GetString("AI.AiProviderGemini", "Google Gemini 2.5 Flash(Хмарне ядро)");
         AiProviderOllama = LocalizationManager.GetString("AI.AiProviderOllama", "Ollama (Локальне ядро)");
+        GroqCloudNotice = LocalizationManager.GetString("AI.GroqCloudNotice", "Groq отримує фрагмент журналу та ваш коментар для аналізу.");
+        BtnOpenGroqConsole = LocalizationManager.GetString("AI.BtnOpenGroqConsole", "Відкрити Groq Console");
         AiApiKeyTitle = LocalizationManager.GetString("AI.AiApiKeyTitle", "Ключ доступу до ШІ (API Key)");
         AiCustomKeyRadio = LocalizationManager.GetString("AI.AiCustomKeyRadio", "Використати власний ключ Gemini (Рекомендовано)");
         AiLauncherKeyRadio = LocalizationManager.GetString("AI.AiLauncherKeyRadio", "Використати систему CL Launcher");
@@ -313,6 +322,13 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    private void OpenGroqConsole()
+    {
+        AvaloniaSoundService.Click();
+        UrlOpener.Open("https://console.groq.com/keys");
+    }
+
+    [RelayCommand]
     private async Task StartAnalysisAsync()
     {
         AvaloniaSoundService.Click();
@@ -323,7 +339,10 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
             return;
         }
 
-        AiProvider selectedProvider = SelectedProviderIndex == 0 ? AiProvider.Gemini : AiProvider.Ollama;
+        var selectedProvider = (AiProvider)SelectedProviderIndex;
+        if (!Enum.IsDefined(selectedProvider))
+            return;
+
         string? apiKeyToUse = null;
         string ollamaModelToUse = "llama3";
 
@@ -345,7 +364,7 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
                 SettingsManager.Save();
             }
         }
-        else
+        else if (selectedProvider == AiProvider.Ollama)
         {
             if (string.IsNullOrWhiteSpace(OllamaModel))
             {
@@ -356,6 +375,10 @@ public partial class GameLogViewModel : ObservableObject, IDisposable
                 return;
             }
             ollamaModelToUse = OllamaModel.Trim();
+        }
+        else if (selectedProvider == AiProvider.Groq)
+        {
+            apiKeyToUse = GroqApiKey;
         }
 
         CurrentState = AiOverlayState.Thinking;

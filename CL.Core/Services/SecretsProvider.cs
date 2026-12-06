@@ -12,6 +12,7 @@ public class SecretConfiguration
     public string GeminiApiUrl { get; set; } = string.Empty;
     public string GeminiModelUrl { get; set; } = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-preview:generateContent";
     public string GeminiDirectApiKey { get; set; } = string.Empty;
+    public string GroqApiKey { get; set; } = string.Empty;
     public string SentryDsn { get; set; } = string.Empty;
     public string AzureClientId { get; set; } = "a28c1b8e-0078-436d-b296-15536f44ac81";
     public string DiscordClientId { get; set; } = "1210664596289884200";
@@ -31,6 +32,7 @@ public static partial class SecretsProvider
     public static string GeminiApiUrl => _config.Value.GeminiApiUrl;
     public static string GeminiModelUrl => _config.Value.GeminiModelUrl;
     public static string GeminiDirectApiKey => _config.Value.GeminiDirectApiKey;
+    public static string GroqApiKey => _config.Value.GroqApiKey;
     public static string SentryDsn => _config.Value.SentryDsn;
     public static string AzureClientId => _config.Value.AzureClientId;
     public static string DiscordClientId => _config.Value.DiscordClientId;
@@ -87,6 +89,7 @@ public static partial class SecretsProvider
             if (secretsObj["GeminiApiUrl"] is JValue gUrl && gUrl.Value != null) config.GeminiApiUrl = gUrl.ToString();
             if (secretsObj["GeminiModelUrl"] is JValue gmUrl && gmUrl.Value != null) config.GeminiModelUrl = gmUrl.ToString();
             if (secretsObj["GeminiDirectApiKey"] is JValue gKey && gKey.Value != null) config.GeminiDirectApiKey = gKey.ToString();
+            if (secretsObj["GroqApiKey"] is JValue groqKey && groqKey.Value != null) config.GroqApiKey = groqKey.ToString();
             if (secretsObj["SentryDsn"] is JValue sDsn && sDsn.Value != null) config.SentryDsn = sDsn.ToString();
             if (secretsObj["AzureClientId"] is JValue aId && aId.Value != null) config.AzureClientId = aId.ToString();
             if (secretsObj["DiscordClientId"] is JValue dId && dId.Value != null) config.DiscordClientId = dId.ToString();
@@ -113,6 +116,9 @@ public static partial class SecretsProvider
 
         string? envGeminiKey = Environment.GetEnvironmentVariable("CL_GEMINI_DIRECT_KEY");
         if (!string.IsNullOrWhiteSpace(envGeminiKey)) config.GeminiDirectApiKey = envGeminiKey;
+
+        string? envGroqKey = Environment.GetEnvironmentVariable("GROQ_API_KEY");
+        if (!string.IsNullOrWhiteSpace(envGroqKey)) config.GroqApiKey = envGroqKey;
 
         string? envSentry = Environment.GetEnvironmentVariable("CL_SENTRY_DSN");
         if (!string.IsNullOrWhiteSpace(envSentry)) config.SentryDsn = envSentry;
