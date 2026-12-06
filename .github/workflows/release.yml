@@ -524,6 +524,15 @@ jobs:
               cp "$f" ./linux_artifacts/CLegendaryLauncher-arm64.AppImage || true
             fi
           done
+          for arch in x64 arm64; do
+            portable_name="CLegendaryLauncher-linux-${arch}"
+            mkdir -p "./linux_portable/${portable_name}"
+            cp -a "./publish/linux-${arch}/." "./linux_portable/${portable_name}/"
+            chmod +x "./linux_portable/${portable_name}/CL.Avalonia"
+            tar -czf "./linux_artifacts/${portable_name}-Portable.tar.gz" \
+                --owner=0 --group=0 --numeric-owner \
+                -C ./linux_portable "${portable_name}"
+          done
           ls -la ./linux_artifacts
 
       - name: Upload Linux Artifacts
@@ -710,6 +719,8 @@ jobs:
           | 🐧 **Linux (x64 Flatpak Bundle)** | \`CLegendaryLauncher-x64.flatpak\` | Standalone sandboxed Flatpak package |
           | 🐧 **Linux (x64 AppImage)** | \`CLegendaryLauncher-x64.AppImage\` | Universal AppImage for Intel/AMD 64-bit with auto-updates |
           | 🐧 **Linux (ARM64 AppImage)** | \`CLegendaryLauncher-arm64.AppImage\` | AppImage for Raspberry Pi 4/5, Orange Pi, ARM64 |
+          | 🐧 **Linux (x64 Portable)** | \`CLegendaryLauncher-linux-x64-Portable.tar.gz\` | Self-contained archive for Intel/AMD 64-bit |
+          | 🐧 **Linux (ARM64 Portable)** | \`CLegendaryLauncher-linux-arm64-Portable.tar.gz\` | Self-contained archive for ARM64 |
           | 🍎 **macOS Apple Silicon (Installer)** | \`CLegendaryLauncher-osx-arm64-Setup.pkg\` | Package Installer for Apple Silicon (M1/M2/M3/M4) |
           | 🍎 **macOS Apple Silicon (Portable)** | \`CLegendaryLauncher-osx-arm64-Portable.zip\` | Portable package for Apple Silicon (M1/M2/M3/M4) |
           | 🍏 **macOS Intel (Installer)** | \`CLegendaryLauncher-osx-x64-Setup.pkg\` | Package Installer for Intel Macs |
