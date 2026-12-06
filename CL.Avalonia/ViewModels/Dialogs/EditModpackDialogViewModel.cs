@@ -422,22 +422,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         if (_isInitializing || _modpack == null) return;
         try
         {
-            string jsonPath = ModpackPaths.InstalledModpacksJson;
-            if (!File.Exists(jsonPath))
-            {
-                jsonPath = Path.Combine(AppContext.BaseDirectory, "Data", "installed_modpacks.json");
-            }
-            if (!File.Exists(jsonPath)) return;
-            string json = File.ReadAllText(jsonPath);
-            var modpacks = System.Text.Json.JsonSerializer.Deserialize<List<InstalledModpack>>(json);
-            var target = modpacks?.FirstOrDefault(p => p.Name.Equals(_modpack.Name, StringComparison.OrdinalIgnoreCase));
-            if (target == null) return;
-
-            var property = typeof(InstalledModpack).GetProperty(propName);
-            if (property == null || !property.CanWrite) return;
-
-            property.SetValue(target, Convert.ChangeType(value, property.PropertyType));
-            File.WriteAllText(jsonPath, System.Text.Json.JsonSerializer.Serialize(modpacks, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            if (!ModpackService.UpdateModpackProperty(_modpack.Name, propName, value)) return;
 
             var localProp = typeof(ModpackInfo).GetProperty(propName);
             localProp?.SetValue(_modpack, Convert.ChangeType(value, localProp.PropertyType));

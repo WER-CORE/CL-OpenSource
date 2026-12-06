@@ -894,50 +894,7 @@ public partial class SettingsPageViewModel : ObservableObject
 
     private static void UpdateModpacksJson(string oldBasePath, string newBasePath)
     {
-        string jsonPath = ModpackPaths.InstalledModpacksJson;
-        if (!File.Exists(jsonPath))
-        {
-            string legacyPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "installed_modpacks.json");
-            if (File.Exists(legacyPath)) jsonPath = legacyPath;
-        }
-        if (!File.Exists(jsonPath)) return;
-
-        try
-        {
-            string jsonContent = File.ReadAllText(jsonPath);
-            var modpacks = System.Text.Json.JsonSerializer.Deserialize<List<InstalledModpack>>(jsonContent);
-            if (modpacks != null)
-            {
-                string normalizedOld = oldBasePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string normalizedNew = newBasePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                bool hasChanges = false;
-
-                foreach (var pack in modpacks)
-                {
-                    if (!string.IsNullOrEmpty(pack.Path) && pack.Path.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
-                    {
-                        pack.Path = normalizedNew + pack.Path.Substring(normalizedOld.Length);
-                        hasChanges = true;
-                    }
-                    if (!string.IsNullOrEmpty(pack.PathJson) && pack.PathJson.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
-                    {
-                        pack.PathJson = normalizedNew + pack.PathJson.Substring(normalizedOld.Length);
-                        hasChanges = true;
-                    }
-                    if (!string.IsNullOrEmpty(pack.UrlImage) && !pack.UrlImage.StartsWith("http") && pack.UrlImage.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
-                    {
-                        pack.UrlImage = normalizedNew + pack.UrlImage.Substring(normalizedOld.Length);
-                        hasChanges = true;
-                    }
-                }
-
-                if (hasChanges)
-                {
-                    File.WriteAllText(jsonPath, System.Text.Json.JsonSerializer.Serialize(modpacks, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
-                }
-            }
-        }
-        catch { }
+        ModpackService.RemapModpackPaths(oldBasePath, newBasePath);
     }
 
     #endregion

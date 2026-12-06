@@ -313,4 +313,98 @@ public class ModsAndModpacksStabilityTests
         }
         Assert.Empty(Directory.GetFiles(scope.DataDir, "*.tmp"));
     }
+
+    [Fact]
+    public async Task ModpackService_LoadInstalledModpacks_AfterReinit_PreservesLegacyCyrillicAndOrphanedDiskPacks()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string cyrillicDir = Path.Combine(scope.LauncherDir, "CLModpack", "Моя Збірка 1.20");
+        string standardDir = Path.Combine(scope.LauncherDir, "CLModpack", "StandardPack");
+        string orphanDir = Path.Combine(scope.LauncherDir, "CLModpack", "Загублена Збірка");
+        string tempDir = Path.Combine(scope.LauncherDir, "CLModpack", "Extract_temp");
+        Directory.CreateDirectory(cyrillicDir);
+        Directory.CreateDirectory(standardDir);
+        Directory.CreateDirectory(orphanDir);
+        Directory.CreateDirectory(tempDir);
+
+        File.WriteAllText(
+            Path.Combine(orphanDir, "modpack.json"),
+            JsonConvert.SerializeObject(new
+            {
+                Name = "Загублена Збірка",
+                Minecraft = "1.20.4",
+                Loader = "Fabric",
+                LoaderVersion = "0.15.11"
+            }),
+            Encoding.UTF8);
+
+        string legacyJson = """
+            [
+              {
+                "Name": "Моя Збірка 1.20",
+                "MinecraftVersion": "1.20.1",
+                "OPack": null,
+                "Height": "invalid"
+              },
+              "corrupted-entry",
+              {
+                "Name": "StandardPack",
+                "TypeSite": "Modrinth",
+                "MinecraftVersion": "1.21.1",
+                "LoaderType": "Fabric",
+                "LoaderVersion": "0.16.0",
+                "Path": "CLModpack/StandardPack"
+              }
+            ]
+            """;
+        File.WriteAllText(scope.InstalledJsonPath, legacyJson, Encoding.UTF8);
+
+        var firstService = CreateModpackService();
+        var loadedFirst = firstService.LoadInstalledModpacks();
+
+        Assert.Equal(3, loadedFirst.Count);
+
+        var cyrillicPack = Assert.Single(loadedFirst, p => p.Name == "Моя Збірка 1.20");
+        Assert.Equal("Vanilla", cyrillicPack.LoaderType);
+        Assert.Equal("Custom", cyrillicPack.TypeSite);
+        Assert.Equal(4096, cyrillicPack.OPack);
+        Assert.Equal(600, cyrillicPack.Height);
+        Assert.Equal(cyrillicDir, cyrillicPack.Path);
+
+        var standardPack = Assert.Single(loadedFirst, p => p.Name == "StandardPack");
+        Assert.Equal(Path.GetFullPath(standardDir), Path.GetFullPath(standardPack.Path));
+
+        var orphanPack = Assert.Single(loadedFirst, p => p.Name == "Загублена Збірка");
+        Assert.Equal("Fabric", orphanPack.LoaderType);
+        Assert.Equal("1.20.4", orphanPack.MinecraftVersion);
+        Assert.Equal(orphanDir, orphanPack.Path);
+
+        Assert.DoesNotContain(loadedFirst, p => p.Name == "Extract_temp");
+
+        var updateTasks = new[]
+        {
+            Task.Run(() => ModpackService.UpdateModpackProperty("Моя Збірка 1.20", "OPack", 6144)),
+            Task.Run(() => ModpackService.UpsertModpack(new InstalledModpack
+            {
+                Name = "Нова Збірка",
+                TypeSite = "Custom",
+                MinecraftVersion = "1.21.4",
+                LoaderType = "NeoForge",
+                LoaderVersion = "21.4.1",
+                Path = Path.Combine(scope.LauncherDir, "CLModpack", "Нова Збірка")
+            }))
+        };
+        await Task.WhenAll(updateTasks);
+
+        var reinitializedService = CreateModpackService();
+        var reloaded = reinitializedService.LoadInstalledModpacks();
+
+        Assert.Equal(4, reloaded.Count);
+        Assert.Equal(6144, Assert.Single(reloaded, p => p.Name == "Моя Збірка 1.20").OPack);
+        Assert.Contains(reloaded, p => p.Name == "StandardPack");
+        Assert.Contains(reloaded, p => p.Name == "Загублена Збірка");
+        Assert.Contains(reloaded, p => p.Name == "Нова Збірка");
+        Assert.Empty(Directory.GetFiles(scope.DataDir, "*.tmp"));
+    }
 }
