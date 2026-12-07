@@ -726,7 +726,7 @@ jobs:
           EOF
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           repository: ${{ needs.prepare.outputs.target_repo }}
           token: ${{ secrets.RELEASE_PAT || secrets.GITHUB_TOKEN }}
