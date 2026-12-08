@@ -173,6 +173,7 @@ public partial class HomePage : UserControl
         if (Loc_MenuReportBug != null) Loc_MenuReportBug.Header = LocalizationManager.GetString("Context.ReportBug", "Повідомити про баг");
         if (Loc_MenuLauncherNews != null) Loc_MenuLauncherNews.Header = LocalizationManager.GetString("Context.LauncherNews", "Новини запускача");
         if (Loc_MenuWiki != null) Loc_MenuWiki.Header = LocalizationManager.GetString("Context.Wiki", "Документація (Wiki)");
+        if (Loc_MenuRoadmap != null) Loc_MenuRoadmap.Header = LocalizationManager.GetString("Context.Roadmap", "Roadmap");
         if (Loc_MenuStartTour != null) Loc_MenuStartTour.Header = LocalizationManager.GetString("TutorialTour.StartTourBtn", "Пройти тур");
         if (Loc_MenuGithub != null) Loc_MenuGithub.Header = LocalizationManager.GetString("Context.Github", "GitHub (Код)");
         if (Loc_MenuCredits != null) Loc_MenuCredits.Header = LocalizationManager.GetString("Context.Credits", "Подяки (Автори та Перекладачі)");
@@ -430,6 +431,9 @@ public partial class HomePage : UserControl
 
     public void TutorialYoutube_Click(object? sender, RoutedEventArgs e) =>
         WebHelper.OpenUrl("https://wiki.cl-launcher.app/");
+
+    public void Roadmap_Click(object? sender, RoutedEventArgs e) =>
+        WebHelper.OpenUrl("https://cl-launcher.app/roadmap");
 
     public void StartTour_Click(object? sender, RoutedEventArgs e)
     {
