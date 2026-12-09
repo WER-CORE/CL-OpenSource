@@ -152,7 +152,107 @@ namespace CL.Core.Services
             }
         }
 
-        public static bool UpdateModpackProperty(string modpackName, string propertyName, object? value)
+        public void SaveModpack(InstalledModpack modpack)
+        {
+            UpsertModpack(modpack, replaceExisting: true);
+        }
+
+        public static string ResolveLoaderVersionSelection(
+            string? loaderType,
+            IReadOnlyList<string>? availableVersions,
+            string? preferredVersion,
+            bool preservePreferredIfMissing)
+        {
+            if (string.IsNullOrWhiteSpace(loaderType) ||
+                string.Equals(loaderType, "Vanilla", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(loaderType, "Vanila", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+
+            if (availableVersions is { Count: > 0 })
+            {
+                if (!string.IsNullOrWhiteSpace(preferredVersion) &&
+                    availableVersions.Contains(preferredVersion, StringComparer.OrdinalIgnoreCase))
+                {
+                    return availableVersions.First(v => string.Equals(v, preferredVersion, StringComparison.OrdinalIgnoreCase));
+                }
+
+                return availableVersions[0];
+            }
+
+            return preservePreferredIfMissing && !string.IsNullOrWhiteSpace(preferredVersion)
+                ? preferredVersion
+                : string.Empty;
+        }
+
+        public static bool UpdateModpackLoader(
+            string modpackName,
+            string loaderType,
+            string loaderVersion,
+            InstalledModpack? fallbackModpack = null)
+        {
+            if (string.IsNullOrWhiteSpace(modpackName) || string.IsNullOrWhiteSpace(loaderType)) return false;
+
+            _modpacksJsonSemaphore.Wait();
+            try
+            {
+                string jsonPath = ResolveExistingModpacksJsonPath();
+                if (string.IsNullOrWhiteSpace(jsonPath)) return false;
+
+                string? dir = Path.GetDirectoryName(jsonPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
+                if (wasCorrupt && File.Exists(jsonPath))
+                {
+                    TryBackupCorruptModpacksJson(jsonPath);
+                    MergeOrphanedDiskModpacks(modpacks);
+                }
+
+                InstalledModpack? target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                if (target == null)
+                {
+                    MergeOrphanedDiskModpacks(modpacks);
+                    target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (target == null && fallbackModpack != null)
+                {
+                    NormalizeSingleModpack(fallbackModpack, GetEffectiveLauncherPath());
+                    modpacks.Add(fallbackModpack);
+                    target = fallbackModpack;
+                }
+
+                if (target == null) return false;
+
+                bool isVanilla = string.Equals(loaderType, "Vanilla", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(loaderType, "Vanila", StringComparison.OrdinalIgnoreCase);
+                target.LoaderType = loaderType.Trim();
+                target.LoaderVersion = isVanilla ? string.Empty : (loaderVersion ?? string.Empty);
+
+                WriteModpacksJsonAtomicUnsafe(jsonPath, modpacks);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to update modpack loader: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        public static bool UpdateModpackProperty(
+            string modpackName,
+            string propertyName,
+            object? value,
+            InstalledModpack? fallbackModpack = null)
         {
             if (string.IsNullOrWhiteSpace(modpackName) || string.IsNullOrWhiteSpace(propertyName)) return false;
 
@@ -160,12 +260,35 @@ namespace CL.Core.Services
             try
             {
                 string jsonPath = ResolveExistingModpacksJsonPath();
-                if (string.IsNullOrWhiteSpace(jsonPath) || !File.Exists(jsonPath)) return false;
+                if (string.IsNullOrWhiteSpace(jsonPath)) return false;
+
+                string? dir = Path.GetDirectoryName(jsonPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
 
                 List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
-                if (wasCorrupt && modpacks.Count == 0) return false;
+                if (wasCorrupt && File.Exists(jsonPath))
+                {
+                    TryBackupCorruptModpacksJson(jsonPath);
+                    MergeOrphanedDiskModpacks(modpacks);
+                }
 
                 InstalledModpack? target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                if (target == null)
+                {
+                    MergeOrphanedDiskModpacks(modpacks);
+                    target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (target == null && fallbackModpack != null)
+                {
+                    NormalizeSingleModpack(fallbackModpack, GetEffectiveLauncherPath());
+                    modpacks.Add(fallbackModpack);
+                    target = fallbackModpack;
+                }
+
                 if (target == null) return false;
 
                 var property = typeof(InstalledModpack).GetProperty(propertyName);
@@ -201,25 +324,27 @@ namespace CL.Core.Services
                 List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
                 if (wasCorrupt && modpacks.Count == 0) return;
 
-                string normalizedOld = oldBasePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string normalizedNew = newBasePath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                string normalizedOld = NormalizePathForPrefixMatch(oldBasePath);
+                string normalizedNew = NormalizePathForPrefixMatch(newBasePath);
                 bool hasChanges = false;
 
                 foreach (var pack in modpacks)
                 {
-                    if (!string.IsNullOrEmpty(pack.Path) && pack.Path.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
+                    if (TryReplacePathPrefix(pack.Path, normalizedOld, normalizedNew, out string updatedPath))
                     {
-                        pack.Path = normalizedNew + pack.Path.Substring(normalizedOld.Length);
+                        pack.Path = updatedPath;
                         hasChanges = true;
                     }
-                    if (!string.IsNullOrEmpty(pack.PathJson) && pack.PathJson.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
+                    if (TryReplacePathPrefix(pack.PathJson, normalizedOld, normalizedNew, out string updatedPathJson))
                     {
-                        pack.PathJson = normalizedNew + pack.PathJson.Substring(normalizedOld.Length);
+                        pack.PathJson = updatedPathJson;
                         hasChanges = true;
                     }
-                    if (!string.IsNullOrEmpty(pack.UrlImage) && !pack.UrlImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) && pack.UrlImage.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase))
+                    if (!string.IsNullOrEmpty(pack.UrlImage) &&
+                        !pack.UrlImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                        TryReplacePathPrefix(pack.UrlImage, normalizedOld, normalizedNew, out string updatedUrlImage))
                     {
-                        pack.UrlImage = normalizedNew + pack.UrlImage.Substring(normalizedOld.Length);
+                        pack.UrlImage = updatedUrlImage;
                         hasChanges = true;
                     }
                 }
@@ -237,6 +362,30 @@ namespace CL.Core.Services
             {
                 _modpacksJsonSemaphore.Release();
             }
+        }
+
+        private static string NormalizePathForPrefixMatch(string path)
+        {
+            return path
+                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                .TrimEnd(Path.DirectorySeparatorChar);
+        }
+
+        private static bool TryReplacePathPrefix(string? originalPath, string normalizedOld, string normalizedNew, out string updatedPath)
+        {
+            updatedPath = originalPath ?? string.Empty;
+            if (string.IsNullOrEmpty(originalPath)) return false;
+
+            string normalized = originalPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+            if (!normalized.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase)) return false;
+
+            if (normalized.Length > normalizedOld.Length && normalized[normalizedOld.Length] != Path.DirectorySeparatorChar)
+            {
+                return false;
+            }
+
+            updatedPath = normalizedNew + normalized.Substring(normalizedOld.Length);
+            return !string.Equals(updatedPath, originalPath, StringComparison.Ordinal);
         }
 
         private static string ResolveExistingModpacksJsonPath()
@@ -382,8 +531,7 @@ namespace CL.Core.Services
             JToken? token = obj.GetValue(propertyName, StringComparison.OrdinalIgnoreCase);
             if (token == null || token.Type == JTokenType.Null) return defaultValue;
 
-            string? value = token.Type == JTokenType.String ? token.Value<string>() : token.ToString();
-            return string.IsNullOrEmpty(value) ? defaultValue : value;
+            return token.Type == JTokenType.String ? (token.Value<string>() ?? defaultValue) : token.ToString();
         }
 
         private static bool ReadBool(JObject obj, string propertyName, bool defaultValue)
@@ -424,7 +572,7 @@ namespace CL.Core.Services
             pack.Path ??= string.Empty;
             pack.PathJson ??= string.Empty;
             pack.UrlImage ??= string.Empty;
-            pack.ServerIP = string.IsNullOrWhiteSpace(pack.ServerIP) ? "IP Сервера" : pack.ServerIP;
+            pack.ServerIP ??= "IP Сервера";
             pack.JavaPath ??= string.Empty;
 
             if (!string.IsNullOrWhiteSpace(launcherRoot))
