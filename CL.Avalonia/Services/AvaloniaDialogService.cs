@@ -1,9 +1,8 @@
 ﻿using System;
-using System.Linq;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CL.Core.Interfaces;
 using CL.Core.Models;
@@ -13,10 +12,13 @@ namespace CL_CLegendary_Launcher_.Avalonia.Services;
 
 public class AvaloniaDialogService : IDialogService
 {
+    private readonly IAppFileDialogService? _fileDialogService;
+
     public static AvaloniaDialogService? Current { get; private set; }
 
-    public AvaloniaDialogService()
+    public AvaloniaDialogService(IAppFileDialogService? fileDialogService = null)
     {
+        _fileDialogService = fileDialogService;
         Current = this;
     }
 
@@ -79,27 +81,51 @@ public class AvaloniaDialogService : IDialogService
         }
     }
 
-    public async Task<string?> OpenFileDialogAsync(string title, string filter)
+    public Task<string?> OpenFileDialogAsync(string title, string filter)
     {
-        var result = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
-        return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
+        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
+        return picker.PickFileAsync(null, title, ParseFilters(filter));
     }
 
-    public async Task<string?> OpenFolderDialogAsync(string title)
+    public Task<string?> OpenFolderDialogAsync(string title)
     {
-        var result = await StorageDialogHelper.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
-        return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
+        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
+        return picker.PickFolderAsync(null, title);
     }
 
-    public async Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension)
+    public Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension)
     {
-        var result = await StorageDialogHelper.SaveFilePickerAsync(new FilePickerSaveOptions
+        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
+        return picker.SaveFileAsync(null, title, defaultFileName, extension);
+    }
+
+    private static IReadOnlyList<AppFileTypeFilter>? ParseFilters(string? filter)
+    {
+        if (string.IsNullOrWhiteSpace(filter)) return null;
+
+        var result = new List<AppFileTypeFilter>();
+        string[] parts = filter.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        if (parts.Length >= 2)
         {
-            Title = title,
-            SuggestedFileName = defaultFileName,
-            DefaultExtension = extension
-        });
-        return StorageItemHelper.TryGetSafeLocalPath(result);
+            for (int i = 0; i + 1 < parts.Length; i += 2)
+            {
+                string[] patterns = parts[i + 1].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                if (patterns.Length > 0)
+                {
+                    result.Add(new AppFileTypeFilter(parts[i].Trim(), patterns));
+                }
+            }
+        }
+        else
+        {
+            string[] patterns = filter.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            if (patterns.Length > 0)
+            {
+                result.Add(new AppFileTypeFilter("Files", patterns));
+            }
+        }
+
+        return result.Count > 0 ? result : null;
     }
 
     #region Static Facades

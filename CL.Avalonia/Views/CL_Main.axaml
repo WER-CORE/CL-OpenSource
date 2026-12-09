@@ -64,10 +64,9 @@
 		<Style Selector="Border.nav-pill-item:pointerover">
 			<Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
 		</Style>
-		<Style Selector="Border.nav-pill-item:focus-visible">
+		<Style Selector="Window.gamepad-nav Border.nav-pill-item:focus-visible">
 			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
-			<Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
 		</Style>
 	</Window.Styles>
 	<LayoutTransformControl x:Name="RootLayoutTransform" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ClipToBounds="True">
@@ -931,6 +930,54 @@
                 </ScrollViewer>
             </Border>
         </Grid>
+
+        <Border x:Name="GamepadEmulationHintBanner"
+                ZIndex="995"
+                IsVisible="False"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Bottom"
+                Margin="20,0,20,18"
+                Padding="14,10"
+                CornerRadius="12"
+                Background="{DynamicResource MainBackgroundBrushServer}"
+                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                BorderThickness="1">
+            <Grid ColumnDefinitions="*,Auto,Auto" VerticalAlignment="Center">
+                <StackPanel Grid.Column="0" Margin="0,0,14,0" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="GamepadEmulationHintTitle"
+                               Text="Керування геймпадом у Minecraft"
+                               FontFamily="{DynamicResource AppFontFamily}"
+                               FontWeight="SemiBold"
+                               FontSize="13"
+                               Foreground="{DynamicResource MainForegroundBrush}" />
+                    <TextBlock x:Name="GamepadEmulationHintText"
+                               Text="A — стрибок, X — інвентар, RT/LT — дія, Start — пауза"
+                               FontFamily="{DynamicResource AppFontFamily}"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               Foreground="{DynamicResource MutedForegroundBrush}" />
+                </StackPanel>
+                <Button x:Name="GamepadEmulationHintDontShowBtn"
+                        Grid.Column="1"
+                        Content="Більше не показувати"
+                        Click="GamepadEmulationHintDontShow_Click"
+                        Height="30" Padding="10,0" Margin="0,0,8,0"
+                        CornerRadius="8" FontSize="12"
+                        Background="{DynamicResource MainBackgroundButton}"
+                        Foreground="{DynamicResource MainForegroundBrush}"
+                        Cursor="Hand" VerticalAlignment="Center" />
+                <Button x:Name="GamepadEmulationHintDismissBtn"
+                        Grid.Column="2"
+                        Click="GamepadEmulationHintDismiss_Click"
+                        Width="30" Height="30" Padding="0"
+                        CornerRadius="8"
+                        Background="Transparent" BorderThickness="0"
+                        Foreground="{DynamicResource MainForegroundBrush}"
+                        Cursor="Hand" VerticalAlignment="Center">
+                    <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+                </Button>
+            </Grid>
+        </Border>
 
         <Grid x:Name="ExportProgressOverlay" ZIndex="1000" Background="{DynamicResource ModalScrimBrush}" IsVisible="False">
 

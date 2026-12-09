@@ -49,7 +49,6 @@
         <Style Selector="Button.vk-key.vk-selected /template/ ContentPresenter">
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
             <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
         </Style>
         <Style Selector="Button.vk-key.vk-accent.vk-selected /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource MainBackgroundProgressBar}" />

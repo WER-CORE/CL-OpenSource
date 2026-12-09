@@ -96,15 +96,15 @@ public partial class App : Application
         }
     }
 
-    private readonly System.Collections.Generic.HashSet<ListBox> _pendingListBoxRefreshes = new();
+    private readonly System.Collections.Generic.HashSet<ItemsControl> _pendingListBoxRefreshes = new();
 
     private void RegisterGlobalVirtualizedListRefreshHandlers()
     {
         try
         {
-            Control.SizeChangedEvent.AddClassHandler<ListBox>((listBox, _) =>
+            Control.SizeChangedEvent.AddClassHandler<ItemsControl>((itemsControl, _) =>
             {
-                ScheduleVirtualizedListBoxRefresh(listBox);
+                ScheduleVirtualizedListBoxRefresh(itemsControl);
             });
 
             Window.WindowStateProperty.Changed.AddClassHandler<Window>((window, _) =>
@@ -114,9 +114,9 @@ public partial class App : Application
                     if (!window.IsVisible) return;
                     foreach (Visual desc in window.GetVisualDescendants())
                     {
-                        if (desc is ListBox lb)
+                        if (desc is ItemsControl ic)
                         {
-                            ScheduleVirtualizedListBoxRefresh(lb);
+                            ScheduleVirtualizedListBoxRefresh(ic);
                         }
                     }
                 }, global::Avalonia.Threading.DispatcherPriority.Loaded);
@@ -127,25 +127,27 @@ public partial class App : Application
         }
     }
 
-    private void ScheduleVirtualizedListBoxRefresh(ListBox listBox)
+    private void ScheduleVirtualizedListBoxRefresh(ItemsControl itemsControl)
     {
-        if (!_pendingListBoxRefreshes.Add(listBox))
+        if (!_pendingListBoxRefreshes.Add(itemsControl))
         {
             return;
         }
 
         global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            _pendingListBoxRefreshes.Remove(listBox);
-            if (!listBox.IsVisible || !listBox.IsAttachedToVisualTree()) return;
-            if (listBox.ItemsPanelRoot is not VirtualizingStackPanel vsp) return;
+            _pendingListBoxRefreshes.Remove(itemsControl);
+            if (!itemsControl.IsVisible || !itemsControl.IsAttachedToVisualTree()) return;
+            if (itemsControl.ItemsPanelRoot is not VirtualizingStackPanel vsp) return;
 
             vsp.InvalidateMeasure();
             vsp.InvalidateArrange();
-            listBox.InvalidateMeasure();
-            listBox.InvalidateArrange();
+            itemsControl.InvalidateMeasure();
+            itemsControl.InvalidateArrange();
 
-            if (listBox.FindDescendantOfType<ScrollViewer>() is { } sv)
+            ScrollViewer? sv = itemsControl.FindDescendantOfType<ScrollViewer>()
+                ?? itemsControl.FindAncestorOfType<ScrollViewer>();
+            if (sv != null)
             {
                 sv.InvalidateMeasure();
                 sv.InvalidateArrange();
@@ -201,6 +203,7 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         services.AddSingleton<IDispatcherService, AvaloniaDispatcherService>();
+        services.AddSingleton<IAppFileDialogService, AppFileDialogService>();
         services.AddSingleton<IDialogService, AvaloniaDialogService>();
         services.AddSingleton<IMainWindowController, AvaloniaWindowController>();
         services.AddSingleton<ITaskProgressService, AvaloniaProgressService>();

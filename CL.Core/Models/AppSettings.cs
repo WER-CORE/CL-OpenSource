@@ -68,6 +68,10 @@ namespace CL.Core.Models
         public string UpdateChannel { get; set; } = "Stable";
         public string SkippedUpdateVersion { get; set; } = "";
         public string SelectedFont { get; set; } = "Inter";
+        public GamepadEmulationMode GamepadEmulationMode { get; set; } = GamepadEmulationMode.VanillaAndHistorical;
+        public double GamepadLookSensitivity { get; set; } = 1.0;
+        public bool GamepadInvertLookY { get; set; } = false;
+        public bool HideGamepadEmulationHint { get; set; } = false;
         public object this[string propertyName]
         {
             get

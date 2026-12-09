@@ -41,5 +41,7 @@ public enum GamepadButtonMask : ushort
     RightShoulder = 1 << 7,
     West = 1 << 8,
     North = 1 << 9,
-    Start = 1 << 10
+    Start = 1 << 10,
+    Back = 1 << 11,
+    RightStick = 1 << 12
 }

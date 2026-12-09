@@ -25,28 +25,28 @@
             <Setter Property="Background" Value="#C42B1C"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
-        <Style Selector="Button.close-btn:focus-visible">
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
-        <Style Selector="Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
         <Style Selector="Button.eula-action">
             <Setter Property="BorderThickness" Value="0"/>
         </Style>
-        <Style Selector="Button.eula-action:focus-visible">
+        <Style Selector="Window.gamepad-nav Button.eula-action:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
-        <Style Selector="Button.eula-action:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Window.gamepad-nav Button.eula-action:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
-        <Style Selector="ScrollViewer#EulaScrollViewer:focus-visible">
+        <Style Selector="Window.gamepad-nav ScrollViewer#EulaScrollViewer:focus-visible">
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
                     <Border BorderThickness="2"

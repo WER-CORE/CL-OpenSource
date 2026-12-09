@@ -119,7 +119,9 @@ public readonly struct GamepadRawInputState
         float rightStickY,
         bool[]? rawButtons = null,
         byte[]? rawHats = null,
-        float[]? rawAxes = null)
+        float[]? rawAxes = null,
+        float leftTrigger = 0f,
+        float rightTrigger = 0f)
     {
         IsRawJoystick = isRawJoystick;
         StandardButtons = standardButtons;
@@ -130,6 +132,8 @@ public readonly struct GamepadRawInputState
         RawButtons = rawButtons;
         RawHats = rawHats;
         RawAxes = rawAxes;
+        LeftTrigger = leftTrigger;
+        RightTrigger = rightTrigger;
     }
 
     public bool IsRawJoystick { get; }
@@ -138,6 +142,8 @@ public readonly struct GamepadRawInputState
     public float LeftStickY { get; }
     public float RightStickX { get; }
     public float RightStickY { get; }
+    public float LeftTrigger { get; }
+    public float RightTrigger { get; }
     public bool[]? RawButtons { get; }
     public byte[]? RawHats { get; }
     public float[]? RawAxes { get; }

@@ -5,17 +5,21 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using CL.Core.Input;
+using CL.Core.Models;
 using CL.Core.Services;
 
 namespace CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 
 public sealed class GamepadInputService : IDisposable
 {
+    private static readonly TimeSpan EmulationPollInterval = TimeSpan.FromMilliseconds(8);
     private static readonly TimeSpan ActivePollInterval = TimeSpan.FromMilliseconds(16);
     private static readonly TimeSpan IdlePollInterval = TimeSpan.FromMilliseconds(250);
 
     private readonly IGamepadBackend _backend;
     private readonly GamepadNavigationRouter _router;
+    private readonly GamepadDesktopEmulationService _emulationService;
     private readonly GamepadRepeatState _repeatState = new();
     private readonly GamepadInputGate _gate = new();
     private readonly UiNavAction[] _actionBuffer = new UiNavAction[8];
@@ -26,30 +30,42 @@ public sealed class GamepadInputService : IDisposable
     private bool _isStarted;
     private bool _disposed;
     private bool? _lastGateAllowed;
+    private int _hintShownForProcessId;
+    private int _warmedUpForProcessId;
 
-    public GamepadInputService(IGamepadBackend backend, GamepadNavigationRouter router)
+    public GamepadInputService(
+        IGamepadBackend backend,
+        GamepadNavigationRouter router,
+        GamepadDesktopEmulationService? emulationService = null)
     {
         _backend = backend;
         _router = router;
+        _emulationService = emulationService ?? new GamepadDesktopEmulationService(
+            PlatformInputInjectorFactory.Create(),
+            new PlatformGameWindowFocusProvider());
         MappingConfig = GamepadMappingConfig.LoadFromFile(MappingConfigPath);
         _backend.MappingConfig = MappingConfig;
         _backend.DeviceConnected += OnBackendDeviceConnected;
         _backend.DeviceDisconnected += OnBackendDeviceDisconnected;
         _backend.RawInputCaptured += OnBackendRawInputCaptured;
+        _router.GamepadNavigationActiveChanged += OnRouterGamepadNavigationActiveChanged;
         CurrentGlyphStyle = MappingConfig.ResolveGlyphStyle(GamepadGlyphStyle.Xbox);
     }
 
     public static string MappingConfigPath => Path.Combine(SettingsManager.FolderPath, "GamepadMapping.json");
 
     public bool IsRunning => _isStarted && !_disposed;
+    public bool IsGamepadNavigationActive => _backend.HasConnectedDevices && _router.IsGamepadNavigationActive;
     public GamepadMappingConfig MappingConfig { get; private set; }
     public GamepadDeviceInfo? ActiveDevice => _backend.ActiveDevice ?? _snapshot.DeviceInfo;
     public bool IsCapturingInput => _backend.IsCapturingInput;
     public GamepadGlyphStyle CurrentGlyphStyle { get; private set; } = GamepadGlyphStyle.Xbox;
     public event Action<GamepadGlyphStyle>? GlyphStyleChanged;
+    public event Action<bool>? GamepadNavigationActiveChanged;
     public event Action<GamepadDeviceInfo>? GamepadConnected;
     public event Action<GamepadDeviceInfo>? GamepadDisconnected;
     public event Action<GamepadInputBinding>? RawInputCaptured;
+    public event Action<GamepadGlyphStyle>? GamepadEmulationHintRequested;
 
     public void SaveMappingConfig()
     {
@@ -89,6 +105,8 @@ public sealed class GamepadInputService : IDisposable
             _timer = null;
         }
 
+        _emulationService.ReleaseAllInputs();
+        _router.DeactivateGamepadNavigation();
         _repeatState.Reset();
         _lastGateAllowed = null;
     }
@@ -100,10 +118,70 @@ public sealed class GamepadInputService : IDisposable
         double deltaMs = _stopwatch.Elapsed.TotalMilliseconds;
         _stopwatch.Restart();
 
+        Process? gameProcess = GetRunningGameProcess();
+        bool isGameRunning = gameProcess != null;
+        if (!isGameRunning)
+        {
+            _hintShownForProcessId = 0;
+            _warmedUpForProcessId = 0;
+        }
+        else if (_warmedUpForProcessId != gameProcess!.Id)
+        {
+            SyncEmulationSettings();
+            if (GamepadDesktopEmulationService.ShouldEmulateForVersion(
+                    _emulationService.Mode,
+                    GameLaunchService.ActiveLoaderType,
+                    GameLaunchService.ActiveMinecraftVersion))
+            {
+                _warmedUpForProcessId = gameProcess.Id;
+                _emulationService.WarmUp();
+            }
+        }
+        bool isGameFocused = isGameRunning && _emulationService.IsProcessFocused(gameProcess!.Id);
+
+        if (isGameRunning && isGameFocused)
+        {
+            SyncEmulationSettings();
+            if (GamepadDesktopEmulationService.ShouldEmulateForVersion(
+                    _emulationService.Mode,
+                    GameLaunchService.ActiveLoaderType,
+                    GameLaunchService.ActiveMinecraftVersion))
+            {
+                _router.DeactivateGamepadNavigation();
+                _backend.Poll(ref _snapshot);
+                SetTimerInterval(_backend.HasConnectedDevices ? EmulationPollInterval : IdlePollInterval);
+
+                if (_snapshot.IsConnected)
+                {
+                    RefreshResolvedGlyphStyle(_snapshot.GlyphStyle);
+                    if (!SettingsManager.Default.HideGamepadEmulationHint && _hintShownForProcessId != gameProcess!.Id)
+                    {
+                        _hintShownForProcessId = gameProcess.Id;
+                        GamepadEmulationHintRequested?.Invoke(CurrentGlyphStyle);
+                    }
+                }
+
+                GamepadEmulationInput emuInput = BuildEmulationInput(in _snapshot);
+                _emulationService.Update(
+                    in emuInput,
+                    isGameRunning: true,
+                    isGameWindowFocused: true,
+                    GameLaunchService.ActiveLoaderType,
+                    GameLaunchService.ActiveMinecraftVersion);
+
+                _repeatState.Reset();
+                return;
+            }
+        }
+
+        if (_emulationService.IsEmulationActive)
+        {
+            _emulationService.ReleaseAllInputs();
+        }
+
         Window? activeWindow = ResolveActiveWindow();
         bool isWindowActive = activeWindow is { IsActive: true, IsVisible: true } || IsAnyDesktopWindowActive();
         bool isMinimized = activeWindow?.WindowState == WindowState.Minimized;
-        bool isGameRunning = IsGameProcessRunning();
 
         bool allowed = _gate.Evaluate(isWindowActive, isMinimized, isGameRunning, _repeatState);
         if (_lastGateAllowed != allowed)
@@ -120,6 +198,11 @@ public sealed class GamepadInputService : IDisposable
 
         _backend.Poll(ref _snapshot);
         SetTimerInterval(_backend.HasConnectedDevices ? ActivePollInterval : IdlePollInterval);
+
+        if (!_backend.HasConnectedDevices && _router.IsGamepadNavigationActive)
+        {
+            _router.OnAllGamepadsDisconnected();
+        }
 
         if (_snapshot.IsConnected)
         {
@@ -199,16 +282,51 @@ public sealed class GamepadInputService : IDisposable
         return false;
     }
 
-    private static bool IsGameProcessRunning()
+    private void SyncEmulationSettings()
+    {
+        AppSettings settings = SettingsManager.Default;
+        _emulationService.Mode = settings.GamepadEmulationMode;
+        _emulationService.StickDeadzone = MappingConfig.StickDeadzone;
+        _emulationService.LookSensitivity = (float)Math.Clamp(settings.GamepadLookSensitivity, 0.2, 3.0);
+        _emulationService.InvertLookY = settings.GamepadInvertLookY;
+    }
+
+    private static GamepadEmulationInput BuildEmulationInput(in GamepadSnapshot snapshot)
+    {
+        GamepadButtonMask b = snapshot.Buttons;
+        return new GamepadEmulationInput(
+            isConnected: snapshot.IsConnected,
+            leftStickX: snapshot.LeftStickX,
+            leftStickY: snapshot.LeftStickY,
+            rightStickX: snapshot.RightStickX,
+            rightStickY: snapshot.RightStickY,
+            leftTrigger: snapshot.LeftTrigger,
+            rightTrigger: snapshot.RightTrigger,
+            buttonA: (b & GamepadButtonMask.South) != 0,
+            buttonB: (b & GamepadButtonMask.East) != 0,
+            buttonX: (b & GamepadButtonMask.West) != 0,
+            buttonY: (b & GamepadButtonMask.North) != 0,
+            leftBumper: (b & GamepadButtonMask.LeftShoulder) != 0,
+            rightBumper: (b & GamepadButtonMask.RightShoulder) != 0,
+            start: (b & GamepadButtonMask.Start) != 0,
+            back: (b & GamepadButtonMask.Back) != 0,
+            rightStickClick: (b & GamepadButtonMask.RightStick) != 0,
+            dpadUp: (b & GamepadButtonMask.DpadUp) != 0,
+            dpadDown: (b & GamepadButtonMask.DpadDown) != 0,
+            dpadLeft: (b & GamepadButtonMask.DpadLeft) != 0,
+            dpadRight: (b & GamepadButtonMask.DpadRight) != 0);
+    }
+
+    private static Process? GetRunningGameProcess()
     {
         try
         {
             Process? proc = GameLaunchService.ActiveProcess;
-            return proc != null && !proc.HasExited;
+            return proc != null && !proc.HasExited ? proc : null;
         }
         catch
         {
-            return false;
+            return null;
         }
     }
 
@@ -242,6 +360,11 @@ public sealed class GamepadInputService : IDisposable
         RawInputCaptured?.Invoke(binding);
     }
 
+    private void OnRouterGamepadNavigationActiveChanged(bool active)
+    {
+        GamepadNavigationActiveChanged?.Invoke(active && _backend.HasConnectedDevices);
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -249,7 +372,9 @@ public sealed class GamepadInputService : IDisposable
         _backend.DeviceConnected -= OnBackendDeviceConnected;
         _backend.DeviceDisconnected -= OnBackendDeviceDisconnected;
         _backend.RawInputCaptured -= OnBackendRawInputCaptured;
+        _router.GamepadNavigationActiveChanged -= OnRouterGamepadNavigationActiveChanged;
         Stop();
+        _emulationService.Dispose();
         _backend.Dispose();
     }
 }

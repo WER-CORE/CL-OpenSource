@@ -309,7 +309,7 @@ public sealed class GamepadInputModeTracker
     private double? _anchorPointerX;
     private double? _anchorPointerY;
 
-    public GamepadInputModeTracker(double pointerMoveThreshold = 18.0)
+    public GamepadInputModeTracker(double pointerMoveThreshold = 4.0)
     {
         _pointerMoveThreshold = pointerMoveThreshold;
     }
@@ -324,6 +324,15 @@ public sealed class GamepadInputModeTracker
     }
 
     public bool OnAllGamepadsDisconnected()
+    {
+        bool shouldClear = IsGamepadFocusActive;
+        IsGamepadFocusActive = false;
+        _anchorPointerX = null;
+        _anchorPointerY = null;
+        return shouldClear;
+    }
+
+    public bool OnEmulationActivated()
     {
         bool shouldClear = IsGamepadFocusActive;
         IsGamepadFocusActive = false;
@@ -366,7 +375,7 @@ public sealed class GamepadInputModeTracker
 
         double dx = x - _anchorPointerX.Value;
         double dy = y - _anchorPointerY.Value;
-        if (Math.Sqrt(dx * dx + dy * dy) >= _pointerMoveThreshold)
+        if (Math.Sqrt(dx * dx + dy * dy) > _pointerMoveThreshold)
         {
             IsGamepadFocusActive = false;
             _anchorPointerX = null;

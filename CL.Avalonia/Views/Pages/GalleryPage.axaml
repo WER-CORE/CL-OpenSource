@@ -152,9 +152,8 @@
                                         <Setter Property="Background" Value="#30FFFFFF" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Style>
-                                    <Style Selector="ListBoxItem:focus-visible Border.ImageContainer">
+                                    <Style Selector=".gamepad-nav ListBoxItem:focus-visible Border.ImageContainer">
                                         <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
-                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Style>
                                 </ListBox.Styles>

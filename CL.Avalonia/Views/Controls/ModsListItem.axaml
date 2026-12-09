@@ -10,7 +10,7 @@
              MinHeight="108" HorizontalAlignment="Stretch">
 
     <UserControl.Styles>
-        <Style Selector="Border#Border:focus-within">
+        <Style Selector=".gamepad-nav Border#Border:focus-within">
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
             <Setter Property="BorderThickness" Value="2" />
         </Style>

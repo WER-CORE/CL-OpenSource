@@ -14,14 +14,32 @@
             <Setter Property="Background" Value="#C42B1C"/>
             <Setter Property="Foreground" Value="White"/>
         </Style>
-        <Style Selector="Button.close-btn:focus-visible">
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
         </Style>
-        <Style Selector="Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Window.gamepad-nav Button#BtnCancel:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Window.gamepad-nav Button#BtnCancel:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
+        </Style>
+        <Style Selector="Window.gamepad-nav Button#BtnOK:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}"/>
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
+        </Style>
+        <Style Selector="Window.gamepad-nav Button#BtnOK:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
         </Style>
         <Style Selector="Window">
             <Style.Animations>
@@ -108,16 +126,6 @@
                                 <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
                                     <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}"/>
                                 </Style>
-                                <Style Selector="Button:focus-visible">
-                                    <Setter Property="FocusAdorner" Value="{x:Null}"/>
-                                    <Setter Property="BorderThickness" Value="2"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-                                </Style>
-                                <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-                                    <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}"/>
-                                    <Setter Property="BorderThickness" Value="2"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-                                </Style>
                             </Button.Styles>
                         </Button>
 
@@ -154,15 +162,6 @@
                                             <GradientStop Color="#CC18A61E" Offset="1"/>
                                         </LinearGradientBrush>
                                     </Setter>
-                                </Style>
-                                <Style Selector="Button:focus-visible">
-                                    <Setter Property="FocusAdorner" Value="{x:Null}"/>
-                                    <Setter Property="BorderThickness" Value="2"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
-                                </Style>
-                                <Style Selector="Button:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-                                    <Setter Property="BorderThickness" Value="2"/>
-                                    <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
                                 </Style>
                             </Button.Styles>
                         </Button>

@@ -210,7 +210,9 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             glyphStyle: entry.Info.GlyphStyle,
             rightStickX: mapped.RightX,
             rightStickY: mapped.RightY,
-            deviceInfo: entry.Info);
+            deviceInfo: entry.Info,
+            leftTrigger: rawState.LeftTrigger,
+            rightTrigger: rawState.RightTrigger);
     }
 
     private GamepadRawInputState ReadRawInputState(DeviceEntry entry)
@@ -229,11 +231,15 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.West)) buttons |= GamepadButtonMask.West;
             if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.North)) buttons |= GamepadButtonMask.North;
             if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.Start)) buttons |= GamepadButtonMask.Start;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.Back)) buttons |= GamepadButtonMask.Back;
+            if (SDL.GetGamepadButton(entry.Handle, SDL.GamepadButton.RightStick)) buttons |= GamepadButtonMask.RightStick;
 
             float leftX = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftX));
             float leftY = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftY));
             float rightX = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.RightX));
             float rightY = NormalizeAxis(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.RightY));
+            float leftTrigger = NormalizeTrigger(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.LeftTrigger));
+            float rightTrigger = NormalizeTrigger(SDL.GetGamepadAxis(entry.Handle, SDL.GamepadAxis.RightTrigger));
 
             return new GamepadRawInputState(
                 isRawJoystick: false,
@@ -241,7 +247,9 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
                 leftStickX: leftX,
                 leftStickY: leftY,
                 rightStickX: rightX,
-                rightStickY: rightY);
+                rightStickY: rightY,
+                leftTrigger: leftTrigger,
+                rightTrigger: rightTrigger);
         }
 
         int numButtons = Math.Max(0, SDL.GetNumJoystickButtons(entry.Handle));
@@ -269,6 +277,8 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
         float ly = numAxes > 1 ? rawAxes[1] : 0f;
         float rx = numAxes > 2 ? rawAxes[2] : 0f;
         float ry = numAxes > 3 ? rawAxes[3] : 0f;
+        float lt = numAxes > 4 ? Math.Clamp((rawAxes[4] + 1f) * 0.5f, 0f, 1f) : 0f;
+        float rt = numAxes > 5 ? Math.Clamp((rawAxes[5] + 1f) * 0.5f, 0f, 1f) : 0f;
 
         return new GamepadRawInputState(
             isRawJoystick: true,
@@ -279,7 +289,14 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             rightStickY: ry,
             rawButtons: rawButtons,
             rawHats: rawHats,
-            rawAxes: rawAxes);
+            rawAxes: rawAxes,
+            leftTrigger: lt,
+            rightTrigger: rt);
+    }
+
+    private static float NormalizeTrigger(short raw)
+    {
+        return Math.Clamp(raw / 32767f, 0f, 1f);
     }
 
     private void TryProcessInputCapture(DeviceEntry entry, in GamepadRawInputState raw)

@@ -207,6 +207,14 @@ public partial class SettingsPage : UserControl
         if (Loc_Settings_GamepadDeadzoneDesc != null) Loc_Settings_GamepadDeadzoneDesc.Text = LocalizationManager.GetString("Gamepad.DeadzoneDesc", "Поріг відхилення лівого стіка для навігації (0.10–0.50)");
         if (Loc_Settings_GamepadScrollSpeedTitle != null) Loc_Settings_GamepadScrollSpeedTitle.Text = LocalizationManager.GetString("Gamepad.ScrollSpeedTitle", "Швидкість скролу правим стіком");
         if (Loc_Settings_GamepadScrollSpeedDesc != null) Loc_Settings_GamepadScrollSpeedDesc.Text = LocalizationManager.GetString("Gamepad.ScrollSpeedDesc", "Множник швидкості прокрутки списків і сторінок (0.5x–2.0x)");
+        if (Loc_Settings_GamepadEmulationModeTitle != null) Loc_Settings_GamepadEmulationModeTitle.Text = LocalizationManager.GetString("Gamepad.EmulationModeTitle", "Емуляція клавіатури та миші у грі");
+        if (Loc_Settings_GamepadEmulationModeDesc != null) Loc_Settings_GamepadEmulationModeDesc.Text = LocalizationManager.GetString("Gamepad.EmulationModeDesc", "Керування Minecraft із геймпада без встановлення модів (працює на Vanilla та історичних версіях)");
+        if (Loc_Settings_GamepadLookSensitivityTitle != null) Loc_Settings_GamepadLookSensitivityTitle.Text = LocalizationManager.GetString("Gamepad.LookSensitivityTitle", "Чутливість камери (правий стік)");
+        if (Loc_Settings_GamepadLookSensitivityDesc != null) Loc_Settings_GamepadLookSensitivityDesc.Text = LocalizationManager.GetString("Gamepad.LookSensitivityDesc", "Швидкість обертання камери в грі під час емуляції (0.2x–3.0x)");
+        if (Loc_Settings_GamepadInvertYTitle != null) Loc_Settings_GamepadInvertYTitle.Text = LocalizationManager.GetString("Gamepad.InvertLookYTitle", "Інверсія осі Y камери");
+        if (Loc_Settings_GamepadInvertYDesc != null) Loc_Settings_GamepadInvertYDesc.Text = LocalizationManager.GetString("Gamepad.InvertLookYDesc", "Інвертувати вертикальний напрямок огляду правим стіком");
+        if (Loc_Settings_GamepadWaylandHint != null) Loc_Settings_GamepadWaylandHint.Text = LocalizationManager.GetString("Settings.GamepadWaylandHint", "На Linux із Wayland при запуску гри з емуляцією геймпада система може один раз показати вікно «Оприлюднення / Віддалене керування» — це стандартний запит xdg-desktop-portal для передачі віртуального вводу клавіатури та миші у гру.");
+        if (Loc_Settings_GamepadCheatSheetTitle != null) Loc_Settings_GamepadCheatSheetTitle.Text = LocalizationManager.GetString("Gamepad.CheatSheetTitle", "Схема керування в Minecraft (емуляція)");
         if (Loc_Settings_GamepadBindingsTitle != null) Loc_Settings_GamepadBindingsTitle.Text = LocalizationManager.GetString("Gamepad.BindingsTitle", "Перепризначення кнопок");
         if (Loc_Settings_GamepadShowDirections != null) Loc_Settings_GamepadShowDirections.Text = LocalizationManager.GetString("Gamepad.ShowDirections", "Напрямки D-Pad");
         if (Loc_Settings_GamepadResetBtn != null) Loc_Settings_GamepadResetBtn.Text = LocalizationManager.GetString("Gamepad.ResetBtn", "Скинути за замовчуванням");
@@ -298,6 +306,10 @@ public partial class SettingsPage : UserControl
 
     private void RefreshGamepadSection()
     {
+        if (GamepadWaylandHintBorder != null)
+        {
+            GamepadWaylandHintBorder.IsVisible = OperatingSystem.IsLinux();
+        }
         if (GamepadGlyphComboBox == null || GamepadDeadzoneSlider == null || GamepadScrollSpeedSlider == null) return;
 
         _isUpdatingGamepadUi = true;
@@ -337,6 +349,28 @@ public partial class SettingsPage : UserControl
 
             GamepadScrollSpeedSlider.Value = Math.Clamp(config.RightStickScrollSpeed, 0.5, 2.0);
             GamepadScrollSpeedValueText.Text = $"{GamepadScrollSpeedSlider.Value.ToString("0.0", CultureInfo.InvariantCulture)}x";
+
+            if (GamepadEmulationModeComboBox != null)
+            {
+                GamepadEmulationModeComboBox.ItemsSource = new[]
+                {
+                    LocalizationManager.GetString("Gamepad.EmulationModeDisabled", "Вимкнено"),
+                    LocalizationManager.GetString("Gamepad.EmulationModeVanillaHistorical", "Тільки для Vanilla та історичних версій"),
+                    LocalizationManager.GetString("Gamepad.EmulationModeAll", "Для всіх версій")
+                };
+                GamepadEmulationModeComboBox.SelectedIndex = (int)SettingsManager.Default.GamepadEmulationMode;
+            }
+
+            if (GamepadLookSensitivitySlider != null && GamepadLookSensitivityValueText != null)
+            {
+                GamepadLookSensitivitySlider.Value = Math.Clamp(SettingsManager.Default.GamepadLookSensitivity, 0.2, 3.0);
+                GamepadLookSensitivityValueText.Text = $"{GamepadLookSensitivitySlider.Value.ToString("0.0", CultureInfo.InvariantCulture)}x";
+            }
+
+            if (GamepadInvertLookYToggle != null)
+            {
+                GamepadInvertLookYToggle.IsChecked = SettingsManager.Default.GamepadInvertLookY;
+            }
         }
         finally
         {
@@ -344,6 +378,7 @@ public partial class SettingsPage : UserControl
         }
 
         RebuildGamepadBindingsRows();
+        RebuildGamepadCheatSheetRows();
     }
 
     private void RebuildGamepadBindingsRows()
@@ -550,6 +585,7 @@ public partial class SettingsPage : UserControl
         _gamepadService.MappingConfig.GlyphOverride = (GamepadGlyphOverride)idx;
         _gamepadService.SaveMappingConfig();
         RebuildGamepadBindingsRows();
+        RebuildGamepadCheatSheetRows();
     }
 
     private void GamepadDeadzoneSlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
@@ -574,6 +610,122 @@ public partial class SettingsPage : UserControl
 
         _gamepadService.MappingConfig.RightStickScrollSpeed = Math.Round(e.NewValue, 1);
         _gamepadService.SaveMappingConfig();
+    }
+
+    private void GamepadEmulationModeComboBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingGamepadUi || GamepadEmulationModeComboBox == null) return;
+        int idx = GamepadEmulationModeComboBox.SelectedIndex;
+        if (idx < 0 || idx > 2) return;
+
+        SettingsManager.Default.GamepadEmulationMode = (CL.Core.Models.GamepadEmulationMode)idx;
+        SettingsManager.Save();
+    }
+
+    private void GamepadLookSensitivitySlider_ValueChanged(object? sender, RangeBaseValueChangedEventArgs e)
+    {
+        if (GamepadLookSensitivityValueText != null)
+        {
+            GamepadLookSensitivityValueText.Text = $"{e.NewValue.ToString("0.0", CultureInfo.InvariantCulture)}x";
+        }
+        if (_isUpdatingGamepadUi) return;
+
+        SettingsManager.Default.GamepadLookSensitivity = Math.Round(e.NewValue, 1);
+        SettingsManager.Save();
+    }
+
+    private void GamepadInvertLookYToggle_IsCheckedChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_isUpdatingGamepadUi || GamepadInvertLookYToggle == null) return;
+
+        SettingsManager.Default.GamepadInvertLookY = GamepadInvertLookYToggle.IsChecked == true;
+        SettingsManager.Save();
+    }
+
+    private void GamepadCheatSheetExpandButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (GamepadCheatSheetHost == null) return;
+        bool next = !GamepadCheatSheetHost.IsVisible;
+        GamepadCheatSheetHost.IsVisible = next;
+        if (GamepadCheatSheetChevronDown != null) GamepadCheatSheetChevronDown.IsVisible = !next;
+        if (GamepadCheatSheetChevronUp != null) GamepadCheatSheetChevronUp.IsVisible = next;
+    }
+
+    private void RebuildGamepadCheatSheetRows()
+    {
+        if (GamepadCheatSheetHost == null) return;
+        GamepadCheatSheetHost.Children.Clear();
+
+        GamepadDeviceInfo? device = _gamepadService?.ActiveDevice;
+        GamepadMappingConfig config = _gamepadService?.MappingConfig ?? new GamepadMappingConfig();
+        GamepadGlyphStyle style = _gamepadService?.CurrentGlyphStyle
+            ?? config.ResolveGlyphStyle(device?.GlyphStyle ?? GamepadGlyphStyle.Xbox);
+
+        (string btnA, string btnB, string btnX, string btnY, string lb, string rb, string lt, string rt, string start, string back) = style switch
+        {
+            GamepadGlyphStyle.PlayStation => ("Cross", "Circle", "Square", "Triangle", "L1", "R1", "L2", "R2", "Options", "Share"),
+            GamepadGlyphStyle.Nintendo => ("B", "A", "Y", "X", "L", "R", "ZL", "ZR", "+", "-"),
+            _ => ("A", "B", "X", "Y", "LB", "RB", "LT", "RT", "Start", "Back")
+        };
+
+        var entries = new (string Control, string Action)[]
+        {
+            (LocalizationManager.GetString("Gamepad.ControlLeftStick", "Лівий стік"), LocalizationManager.GetString("Gamepad.McMove", "Рух (WASD)")),
+            (LocalizationManager.GetString("Gamepad.ControlRightStick", "Правий стік"), LocalizationManager.GetString("Gamepad.McLook", "Камера / Курсор")),
+            ($"{rt} / {lt}", LocalizationManager.GetString("Gamepad.McAttackUse", "Ламати / Ставити блок")),
+            ($"{rb} / {lb}", LocalizationManager.GetString("Gamepad.McHotbar", "Перемикання слотів хотбару")),
+            (btnA, LocalizationManager.GetString("Gamepad.McJump", "Стрибок (Space)")),
+            (btnB, LocalizationManager.GetString("Gamepad.McSneak", "Присідання (Shift)")),
+            (btnX, LocalizationManager.GetString("Gamepad.McInventory", "Інвентар (E)")),
+            (btnY, LocalizationManager.GetString("Gamepad.McDrop", "Викинути предмет (Q)")),
+            (start, LocalizationManager.GetString("Gamepad.McPause", "Пауза (Esc)")),
+            (back, LocalizationManager.GetString("Gamepad.McPlayerList", "Список гравців (Tab)")),
+            ("R3", LocalizationManager.GetString("Gamepad.McCamera", "Зміна камери (F5)")),
+            (LocalizationManager.GetString("Gamepad.ControlDpad", "Хрестовина"), LocalizationManager.GetString("Gamepad.McArrows", "Стрілки клавіатури"))
+        };
+
+        foreach ((string control, string action) in entries)
+        {
+            var grid = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("140,*")
+            };
+
+            var badge = new Border
+            {
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(8, 4),
+                HorizontalAlignment = HorizontalAlignment.Left,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            badge.Bind(Border.BackgroundProperty, badge.GetResourceObservable("MainBackgroundButton"));
+
+            var controlText = new TextBlock
+            {
+                Text = control,
+                FontSize = 12,
+                FontWeight = FontWeight.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            controlText.Bind(TextBlock.ForegroundProperty, controlText.GetResourceObservable("MainForegroundBrush"));
+            badge.Child = controlText;
+
+            var actionText = new TextBlock
+            {
+                Text = action,
+                FontSize = 12,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(10, 0, 0, 0)
+            };
+            actionText.Bind(TextBlock.ForegroundProperty, actionText.GetResourceObservable("MutedForegroundBrush"));
+
+            Grid.SetColumn(badge, 0);
+            Grid.SetColumn(actionText, 1);
+            grid.Children.Add(badge);
+            grid.Children.Add(actionText);
+            GamepadCheatSheetHost.Children.Add(grid);
+        }
     }
 
     private void GamepadShowDirectionsToggle_IsCheckedChanged(object? sender, RoutedEventArgs e)

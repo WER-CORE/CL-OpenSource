@@ -148,9 +148,8 @@
                                         <Setter Property="CornerRadius" Value="8" />
                                         <Setter Property="Margin" Value="0,2" />
                                     </Style>
-                                    <Style Selector="Border.MenuItemPanel:focus-visible">
+                                    <Style Selector=".gamepad-nav Border.MenuItemPanel:focus-visible">
                                         <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
-                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                     </Style>
                                     <Style Selector="Image.MenuIcon">
                                         <Setter Property="Width" Value="20" />
@@ -338,9 +337,8 @@
                                                 <Setter Property="BorderBrush" Value="Transparent" />
                                                 <Setter Property="CornerRadius" Value="8" />
                                             </Style>
-                                            <Style Selector="Grid#CategoriesGrid Border:focus-visible">
+                                            <Style Selector=".gamepad-nav Grid#CategoriesGrid Border:focus-visible">
                                                 <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
-                                                <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                             </Style>
                                         </Grid.Styles>
 

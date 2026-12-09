@@ -445,6 +445,19 @@ public class GamepadFocusAndGateTests
         Assert.True(tracker.IsGamepadFocusActive);
         Assert.True(tracker.OnPointerMoved(130, 100));
         Assert.False(tracker.IsGamepadFocusActive);
+
+        var defaultTracker = new GamepadInputModeTracker();
+        defaultTracker.OnGamepadAction();
+        Assert.False(defaultTracker.OnPointerMoved(10, 10));
+        Assert.False(defaultTracker.OnPointerMoved(13, 10));
+        Assert.True(defaultTracker.IsGamepadFocusActive);
+        Assert.True(defaultTracker.OnPointerMoved(16, 10));
+        Assert.False(defaultTracker.IsGamepadFocusActive);
+
+        defaultTracker.OnGamepadAction();
+        Assert.True(defaultTracker.IsGamepadFocusActive);
+        Assert.True(defaultTracker.OnEmulationActivated());
+        Assert.False(defaultTracker.IsGamepadFocusActive);
     }
 
     [Fact]

@@ -295,14 +295,11 @@ public partial class ModsPage : UserControl
 
         if (_boundVm.IsStandardMode)
         {
-            var folders = await StorageDialogHelper.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = LocalizationManager.GetString("Mods.SelectFolder", "Виберіть папку для завантаження")
-            }, TopLevel.GetTopLevel(this) as Window);
+            customFolder = await AppFileDialogService.Current.PickFolderAsync(
+                TopLevel.GetTopLevel(this) as Window,
+                LocalizationManager.GetString("Mods.SelectFolder", "Виберіть папку для завантаження"));
 
-            if (folders is { Count: > 0 })
-                customFolder = folders[0].Path.LocalPath;
-            else
+            if (string.IsNullOrWhiteSpace(customFolder))
                 return;
         }
 

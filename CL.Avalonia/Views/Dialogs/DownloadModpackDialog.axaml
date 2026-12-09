@@ -206,7 +206,7 @@
                                         <Setter Property="BorderBrush" Value="Transparent" />
                                         <Setter Property="BorderThickness" Value="1" />
                                     </Style>
-                                    <Style Selector="ListBoxItem:focus-visible Border.ModpackResultBorder">
+                                    <Style Selector=".gamepad-nav ListBoxItem:focus-visible Border.ModpackResultBorder">
                                         <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
                                         <Setter Property="BorderThickness" Value="2" />
                                     </Style>

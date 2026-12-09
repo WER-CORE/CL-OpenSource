@@ -19,7 +19,7 @@
         <Style Selector="Border.modpack-action-btn:pointerover">
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
         </Style>
-        <Style Selector="Border.modpack-action-btn:focus-visible">
+        <Style Selector=".gamepad-nav Border.modpack-action-btn:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />

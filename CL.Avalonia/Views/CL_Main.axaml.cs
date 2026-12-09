@@ -137,6 +137,8 @@ public partial class CL_Main : Window
             {
                 gamepadService.GamepadConnected -= OnGamepadConnected;
                 gamepadService.GamepadConnected += OnGamepadConnected;
+                gamepadService.GamepadEmulationHintRequested -= OnGamepadEmulationHintRequested;
+                gamepadService.GamepadEmulationHintRequested += OnGamepadEmulationHintRequested;
                 gamepadService.Start();
                 if (gamepadService.ActiveDevice is { } initialDevice)
                 {
@@ -150,6 +152,7 @@ public partial class CL_Main : Window
             if ((Application.Current as App)?.ServiceProvider?.GetService(typeof(GamepadInputService)) is GamepadInputService gamepadService)
             {
                 gamepadService.GamepadConnected -= OnGamepadConnected;
+                gamepadService.GamepadEmulationHintRequested -= OnGamepadEmulationHintRequested;
             }
             if (_gamepadRouter != null)
             {
@@ -625,6 +628,59 @@ public partial class CL_Main : Window
                 AvaloniaNotificationService.ShowNotification(title, string.Format(msgTemplate, device.Name), sec: 4);
             }
         });
+    }
+
+    private void OnGamepadEmulationHintRequested(GamepadGlyphStyle style)
+    {
+        if (SettingsManager.Default.HideGamepadEmulationHint) return;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (GamepadEmulationHintBanner == null || SettingsManager.Default.HideGamepadEmulationHint) return;
+
+            (string jumpBtn, string invBtn, string attackBtn, string useBtn, string pauseBtn) = style switch
+            {
+                GamepadGlyphStyle.PlayStation => ("Cross", "Square", "R2", "L2", "Options"),
+                GamepadGlyphStyle.Nintendo => ("B", "Y", "ZR", "ZL", "+"),
+                _ => ("A", "X", "RT", "LT", "Start")
+            };
+
+            if (GamepadEmulationHintTitle != null)
+            {
+                GamepadEmulationHintTitle.Text = LocalizationManager.GetString("Gamepad.EmulationHintTitle", "Керування геймпадом у Minecraft");
+            }
+            if (GamepadEmulationHintText != null)
+            {
+                string template = LocalizationManager.GetString(
+                    "Gamepad.EmulationHintBody",
+                    "{0} — стрибок, {1} — інвентар, {2}/{3} — дія, {4} — пауза");
+                GamepadEmulationHintText.Text = string.Format(template, jumpBtn, invBtn, attackBtn, useBtn, pauseBtn);
+            }
+            if (GamepadEmulationHintDontShowBtn != null)
+            {
+                GamepadEmulationHintDontShowBtn.Content = LocalizationManager.GetString("Gamepad.EmulationHintDontShow", "Більше не показувати");
+            }
+
+            GamepadEmulationHintBanner.IsVisible = true;
+        });
+    }
+
+    private void GamepadEmulationHintDontShow_Click(object? sender, RoutedEventArgs e)
+    {
+        SettingsManager.Default.HideGamepadEmulationHint = true;
+        SettingsManager.Save();
+        if (GamepadEmulationHintBanner != null)
+        {
+            GamepadEmulationHintBanner.IsVisible = false;
+        }
+    }
+
+    private void GamepadEmulationHintDismiss_Click(object? sender, RoutedEventArgs e)
+    {
+        if (GamepadEmulationHintBanner != null)
+        {
+            GamepadEmulationHintBanner.IsVisible = false;
+        }
     }
 
     private bool OnGamepadUnscopedBackRequested(Window? window)

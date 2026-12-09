@@ -684,33 +684,29 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ChangeIcon()
     {
-        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
+        var filters = new[]
         {
-            Title = "Оберіть іконку",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Images") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg" } } }
-        });
+            new AppFileTypeFilter("Images", new[] { "*.png", "*.jpg", "*.jpeg" })
+        };
+        string? sourcePath = await AppFileDialogService.Current.PickFileAsync(null, "Оберіть іконку", filters);
+        if (string.IsNullOrWhiteSpace(sourcePath)) return;
 
-        if (files.Count > 0)
+        if (!File.Exists(sourcePath))
         {
-            string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(files[0]);
-            if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
-            {
-                _dialogService.ShowMessage(
-                    LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
-                    LocalizationManager.GetString("Dialogs.Error", "Помилка"),
-                    MascotEmotion.Sad);
-                return;
-            }
-
-            string targetPath = Path.Combine(_modpack.Path, "icon.png");
-            File.Copy(sourcePath, targetPath, true);
-            SaveProperty("UrlImage", targetPath);
-
-            AvaloniaImageHelper.ClearCache();
-
-            LoadIcon();
+            _dialogService.ShowMessage(
+                LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
+                LocalizationManager.GetString("Dialogs.Error", "Помилка"),
+                MascotEmotion.Sad);
+            return;
         }
+
+        string targetPath = Path.Combine(_modpack.Path, "icon.png");
+        File.Copy(sourcePath, targetPath, true);
+        SaveProperty("UrlImage", targetPath);
+
+        AvaloniaImageHelper.ClearCache();
+
+        LoadIcon();
     }
 
     [RelayCommand]
@@ -722,24 +718,12 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseJavaAsync()
     {
-        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = LocalizationManager.GetString("Modpacks.SelectJavaTitle", "Оберіть виконуваний файл Java (javaw.exe або java)"),
-            AllowMultiple = false
-        });
+        string? path = await AppFileDialogService.Current.PickFileAsync(
+            null,
+            LocalizationManager.GetString("Modpacks.SelectJavaTitle", "Оберіть виконуваний файл Java (javaw.exe або java)"));
 
-        if (files.Count > 0)
+        if (!string.IsNullOrWhiteSpace(path))
         {
-            string? path = StorageItemHelper.TryGetSafeLocalPath(files[0]);
-            if (string.IsNullOrWhiteSpace(path))
-            {
-                _dialogService.ShowMessage(
-                    LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
-                    LocalizationManager.GetString("Dialogs.Error", "Помилка"),
-                    MascotEmotion.Sad);
-                return;
-            }
-
             if (!AvailableJavaPaths.Contains(path))
             {
                 AvailableJavaPaths.Add(path);
@@ -751,11 +735,10 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task AddFile()
     {
-        var files = await StorageDialogHelper.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = LocalizationManager.GetString("Modpacks.ModpackAddFileBtn", "Додати файли"),
-            AllowMultiple = true
-        });
+        var files = await AppFileDialogService.Current.PickFilesAsync(
+            null,
+            LocalizationManager.GetString("Modpacks.ModpackAddFileBtn", "Додати файли"),
+            allowMultiple: true);
 
         if (files.Count > 0)
         {
@@ -765,15 +748,15 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             string targetDir = Path.Combine(baseModsPath, folder);
             Directory.CreateDirectory(targetDir);
 
-            foreach (var file in files)
+            foreach (string sourcePath in files)
             {
-                string? sourcePath = StorageItemHelper.TryGetSafeLocalPath(file);
                 if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath))
                     continue;
 
-                string targetFile = Path.Combine(targetDir, file.Name);
+                string fileName = Path.GetFileName(sourcePath);
+                string targetFile = Path.Combine(targetDir, fileName);
                 File.Copy(sourcePath, targetFile, true);
-                if (SelectedTabIndex == 3 && file.Name.EndsWith(".zip"))
+                if (SelectedTabIndex == 3 && fileName.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
                     CL.Core.Helpers.ZipHelper.ExtractMap(targetFile, targetDir);
             }
             await RefreshListAsync();

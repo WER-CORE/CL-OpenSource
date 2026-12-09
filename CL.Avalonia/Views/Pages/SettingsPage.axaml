@@ -776,6 +776,112 @@
                                         </Grid>
 
                                         <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SubtleBorderBrush}" Padding="0,12,0,0">
+                                            <StackPanel Spacing="12">
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,15,0">
+                                                        <TextBlock x:Name="Loc_Settings_GamepadEmulationModeTitle" Text="Емуляція клавіатури та миші у грі"
+                                                                   Foreground="{DynamicResource MainForegroundBrush}" FontSize="15"
+                                                                   FontWeight="SemiBold" FontFamily="{DynamicResource AppFontFamily}" />
+                                                        <TextBlock x:Name="Loc_Settings_GamepadEmulationModeDesc"
+                                                                   Text="Керування Minecraft із геймпада без встановлення модів (працює на Vanilla та історичних версіях)"
+                                                                   Foreground="{DynamicResource MutedForegroundBrush}" FontSize="12"
+                                                                   FontFamily="{DynamicResource AppFontFamily}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <ComboBox x:Name="GamepadEmulationModeComboBox" Grid.Column="1"
+                                                              Width="240" Height="34" VerticalAlignment="Center"
+                                                              Background="{DynamicResource MainBackgroundButton}"
+                                                              Foreground="{DynamicResource MainForegroundBrush}"
+                                                              SelectionChanged="GamepadEmulationModeComboBox_SelectionChanged"
+                                                              Cursor="Hand" />
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,15,0">
+                                                        <TextBlock x:Name="Loc_Settings_GamepadLookSensitivityTitle" Text="Чутливість камери (правий стік)"
+                                                                   Foreground="{DynamicResource MainForegroundBrush}" FontSize="15"
+                                                                   FontWeight="SemiBold" FontFamily="{DynamicResource AppFontFamily}" />
+                                                        <TextBlock x:Name="Loc_Settings_GamepadLookSensitivityDesc"
+                                                                   Text="Швидкість обертання камери в грі під час емуляції (0.2x–3.0x)"
+                                                                   Foreground="{DynamicResource MutedForegroundBrush}" FontSize="12"
+                                                                   FontFamily="{DynamicResource AppFontFamily}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                                                        <Slider x:Name="GamepadLookSensitivitySlider" Width="180"
+                                                                Minimum="0.2" Maximum="3.0" Value="1.0"
+                                                                SmallChange="0.1" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                                ValueChanged="GamepadLookSensitivitySlider_ValueChanged"
+                                                                Cursor="Hand" />
+                                                        <Border Background="{DynamicResource MainBackgroundButton}" CornerRadius="6"
+                                                                Width="54" Height="30">
+                                                            <TextBlock x:Name="GamepadLookSensitivityValueText" Text="1.0x"
+                                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                       Foreground="{DynamicResource MainForegroundBrush}"
+                                                                       FontFamily="{DynamicResource AppFontFamily}" FontSize="12" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Grid>
+
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,15,0">
+                                                        <TextBlock x:Name="Loc_Settings_GamepadInvertYTitle" Text="Інверсія осі Y камери"
+                                                                   Foreground="{DynamicResource MainForegroundBrush}" FontSize="15"
+                                                                   FontWeight="SemiBold" FontFamily="{DynamicResource AppFontFamily}" />
+                                                        <TextBlock x:Name="Loc_Settings_GamepadInvertYDesc"
+                                                                   Text="Інвертувати вертикальний напрямок огляду правим стіком"
+                                                                   Foreground="{DynamicResource MutedForegroundBrush}" FontSize="12"
+                                                                   FontFamily="{DynamicResource AppFontFamily}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                                    </StackPanel>
+                                                    <ToggleSwitch x:Name="GamepadInvertLookYToggle" Grid.Column="1"
+                                                                  OnContent="{x:Null}" OffContent="{x:Null}"
+                                                                  IsCheckedChanged="GamepadInvertLookYToggle_IsCheckedChanged"
+                                                                  VerticalAlignment="Center" Cursor="Hand" />
+                                                </Grid>
+
+                                                <Border x:Name="GamepadWaylandHintBorder"
+                                                        IsVisible="False"
+                                                        Background="{DynamicResource MainBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1" CornerRadius="10" Padding="12">
+                                                    <TextBlock x:Name="Loc_Settings_GamepadWaylandHint"
+                                                               Text="На Linux із Wayland при запуску гри з емуляцією геймпада система може один раз показати вікно «Оприлюднення / Віддалене керування» — це стандартний запит xdg-desktop-portal для передачі віртуального вводу клавіатури та миші у гру."
+                                                               Foreground="{DynamicResource MutedForegroundBrush}"
+                                                               FontSize="12"
+                                                               FontFamily="{DynamicResource AppFontFamily}"
+                                                               TextWrapping="Wrap" />
+                                                </Border>
+
+                                                <Border x:Name="GamepadCheatSheetBorder"
+                                                        Background="{DynamicResource MainBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1" CornerRadius="10" Padding="12">
+                                                    <StackPanel Spacing="10">
+                                                        <Button x:Name="GamepadCheatSheetExpandButton"
+                                                                Click="GamepadCheatSheetExpandButton_Click"
+                                                                Background="Transparent" BorderThickness="0" Padding="0"
+                                                                HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                                                                Cursor="Hand">
+                                                            <Grid ColumnDefinitions="*,Auto">
+                                                                <TextBlock x:Name="Loc_Settings_GamepadCheatSheetTitle"
+                                                                           Text="Схема керування в Minecraft (емуляція)"
+                                                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                                                           FontSize="14" FontWeight="SemiBold"
+                                                                           FontFamily="{DynamicResource AppFontFamily}"
+                                                                           VerticalAlignment="Center" />
+                                                                <Panel Grid.Column="1" VerticalAlignment="Center">
+                                                                    <ic:SymbolIcon x:Name="GamepadCheatSheetChevronDown" Symbol="ChevronDown" FontSize="16"
+                                                                                   Foreground="{DynamicResource MutedForegroundBrush}" IsVisible="True" />
+                                                                    <ic:SymbolIcon x:Name="GamepadCheatSheetChevronUp" Symbol="ChevronUp" FontSize="16"
+                                                                                   Foreground="{DynamicResource MutedForegroundBrush}" IsVisible="False" />
+                                                                </Panel>
+                                                            </Grid>
+                                                        </Button>
+                                                        <StackPanel x:Name="GamepadCheatSheetHost" Spacing="6" IsVisible="False" />
+                                                    </StackPanel>
+                                                </Border>
+                                            </StackPanel>
+                                        </Border>
+
+                                        <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SubtleBorderBrush}" Padding="0,12,0,0">
                                             <StackPanel Spacing="10">
                                                 <Grid ColumnDefinitions="*,Auto">
                                                     <TextBlock x:Name="Loc_Settings_GamepadBindingsTitle"

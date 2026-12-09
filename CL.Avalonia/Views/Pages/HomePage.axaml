@@ -27,16 +27,12 @@
 		<Style Selector="Grid.footer-scale-btn:pointerover, Border.footer-scale-btn:pointerover">
 			<Setter Property="RenderTransform" Value="scale(1.03)" />
 		</Style>
-		<Style Selector="Grid.footer-scale-btn:focus-visible, Border.footer-scale-btn:focus-visible">
-			<Setter Property="RenderTransform" Value="scale(1.03)" />
-		</Style>
 		<Style Selector="Grid.footer-scale-btn > Border">
 			<Setter Property="Opacity" Value="0.5" />
 			<Setter Property="BorderThickness" Value="1" />
 			<Setter Property="BorderBrush" Value="Transparent" />
 		</Style>
-		<Style Selector="Grid.footer-scale-btn:focus-visible > Border">
-			<Setter Property="Opacity" Value="0.95" />
+		<Style Selector=".gamepad-nav Grid.footer-scale-btn:focus-visible > Border">
 			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
 		</Style>
@@ -44,7 +40,7 @@
 			<Setter Property="BorderThickness" Value="1" />
 			<Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
 		</Style>
-		<Style Selector="Border.footer-scale-btn:focus-visible">
+		<Style Selector=".gamepad-nav Border.footer-scale-btn:focus-visible">
 			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
 		</Style>
@@ -65,8 +61,7 @@
 		<Style Selector="Border.play-hitbox:pressed">
 			<Setter Property="Background" Value="#2A000000" />
 		</Style>
-		<Style Selector="Border.play-hitbox:focus-visible">
-			<Setter Property="Background" Value="#2EFFFFFF" />
+		<Style Selector=".gamepad-nav Border.play-hitbox:focus-visible">
 			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}" />
 		</Style>

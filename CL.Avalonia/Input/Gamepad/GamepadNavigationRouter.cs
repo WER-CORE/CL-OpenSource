@@ -30,6 +30,7 @@ public sealed class GamepadNavigationRouter
     private readonly Dictionary<Window, EventHandler<PointerEventArgs>> _pointerMovedHandlers = new();
     private readonly GamepadInputModeTracker _inputModeTracker = new();
     private bool _scrolledByRightStick;
+    private bool _lastNotifiedGamepadNav;
 
     public GamepadNavigationRouter(FocusScopeTrap scopeTrap, ControlActivator activator)
     {
@@ -38,6 +39,8 @@ public sealed class GamepadNavigationRouter
     }
 
     public bool IsGamepadFocusActive => _inputModeTracker.IsGamepadFocusActive;
+    public bool IsGamepadNavigationActive => _inputModeTracker.IsGamepadFocusActive;
+    public event Action<bool>? GamepadNavigationActiveChanged;
 
     public void NotifyWindowActivated(Window window)
     {
@@ -49,12 +52,46 @@ public sealed class GamepadNavigationRouter
 
     public void OnAllGamepadsDisconnected()
     {
-        if (!_inputModeTracker.OnAllGamepadsDisconnected())
+        _inputModeTracker.OnAllGamepadsDisconnected();
+        SetGamepadNavigationActive(false);
+    }
+
+    public void DeactivateGamepadNavigation()
+    {
+        _inputModeTracker.OnEmulationActivated();
+        SetGamepadNavigationActive(false);
+    }
+
+    private void SetGamepadNavigationActive(bool active)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            return;
+            var windows = desktop.Windows;
+            for (int i = 0; i < windows.Count; i++)
+            {
+                Window w = windows[i];
+                if (!IsIgnoredWindow(w))
+                {
+                    w.Classes.Set("gamepad-nav", active && w.IsVisible);
+                }
+            }
         }
 
-        ClearNonTextBoxFocusAcrossOpenWindows();
+        foreach (Window tracked in _trackedWindows)
+        {
+            tracked.Classes.Set("gamepad-nav", active && tracked.IsVisible);
+        }
+
+        if (!active)
+        {
+            ClearNonTextBoxFocusAcrossOpenWindows();
+        }
+
+        if (_lastNotifiedGamepadNav != active)
+        {
+            _lastNotifiedGamepadNav = active;
+            GamepadNavigationActiveChanged?.Invoke(active);
+        }
     }
 
     public event Action<UiNavAction>? TabNavigationRequested;
@@ -149,6 +186,8 @@ public sealed class GamepadNavigationRouter
         sv.Offset = new Vector(sv.Offset.X, nextY);
         _scrolledByRightStick = true;
         _inputModeTracker.OnGamepadAction();
+        SetGamepadNavigationActive(true);
+        activeTopLevel.Classes.Set("gamepad-nav", true);
         return true;
     }
 
@@ -161,6 +200,13 @@ public sealed class GamepadNavigationRouter
         }
 
         _inputModeTracker.OnGamepadAction();
+        SetGamepadNavigationActive(true);
+        activeTopLevel.Classes.Set("gamepad-nav", true);
+        if (focusManager.GetFocusedElement() is Visual focusedVisual &&
+            TopLevel.GetTopLevel(focusedVisual) is PopupRoot focusedPopupRoot)
+        {
+            focusedPopupRoot.Classes.Set("gamepad-nav", true);
+        }
 
         if (XYFocus.GetNavigationModes(activeTopLevel) == XYFocusNavigationModes.Disabled)
         {
@@ -288,12 +334,13 @@ public sealed class GamepadNavigationRouter
         window.AddHandler(InputElement.PointerMovedEvent, pointerMovedHandler, RoutingStrategies.Tunnel);
 
         window.Closed += OnWindowClosed;
+        window.Classes.Set("gamepad-nav", IsGamepadNavigationActive);
 
-        if (!ReferenceEquals(window, desktop.MainWindow))
+        if (!ReferenceEquals(window, desktop.MainWindow) && IsGamepadNavigationActive)
         {
             Dispatcher.UIThread.Post(() =>
             {
-                if (!window.IsVisible || window.FocusManager is not { } fm) return;
+                if (!window.IsVisible || !IsGamepadNavigationActive || window.FocusManager is not { } fm) return;
                 IInputElement? current = fm.GetFocusedElement();
                 if (current == null || ReferenceEquals(current, window) ||
                     (current is Control c && IsCloseButton(c) && FindFirstNonCloseFocusableRecursive(window, window) != null))
@@ -307,6 +354,7 @@ public sealed class GamepadNavigationRouter
     private void DetachWindow(Window window)
     {
         _trackedWindows.Remove(window);
+        window.Classes.Set("gamepad-nav", false);
         window.Activated -= OnWindowActivated;
         if (_gotFocusHandlers.Remove(window, out EventHandler<RoutedEventArgs>? gotFocusHandler))
         {
@@ -331,7 +379,9 @@ public sealed class GamepadNavigationRouter
     {
         if (sender is not Window w) return;
         bool isTextBox = IsTextBoxOrDescendant(e.Source as Visual);
-        if (_inputModeTracker.OnPointerPressed(isTextBox))
+        bool clearNonTextBox = _inputModeTracker.OnPointerPressed(isTextBox);
+        SetGamepadNavigationActive(false);
+        if (clearNonTextBox)
         {
             ClearNonTextBoxFocus(w);
         }
@@ -342,6 +392,7 @@ public sealed class GamepadNavigationRouter
         if (sender is not Window w) return;
         if (_inputModeTracker.OnPointerWheel())
         {
+            SetGamepadNavigationActive(false);
             ClearNonTextBoxFocus(w);
         }
     }
@@ -352,6 +403,7 @@ public sealed class GamepadNavigationRouter
         Point pos = e.GetPosition(w);
         if (_inputModeTracker.OnPointerMoved(pos.X, pos.Y))
         {
+            SetGamepadNavigationActive(false);
             ClearNonTextBoxFocus(w);
         }
     }
@@ -850,6 +902,7 @@ public sealed class GamepadNavigationRouter
         {
             if (TryFocusNextInRoot(focusManager, current, itemsControl, direction))
             {
+                (focusManager.GetFocusedElement() as Control)?.BringIntoView();
                 return true;
             }
 
@@ -879,6 +932,7 @@ public sealed class GamepadNavigationRouter
         {
             if (TryFocusNextInRoot(focusManager, current, container, direction))
             {
+                (focusManager.GetFocusedElement() as Control)?.BringIntoView();
                 return true;
             }
             return false;
@@ -886,10 +940,16 @@ public sealed class GamepadNavigationRouter
 
         if (!ReferenceEquals(current, container) && TryFocusNextInRoot(focusManager, current, container, direction))
         {
+            (focusManager.GetFocusedElement() as Control)?.BringIntoView();
             return true;
         }
 
         int step = (direction == NavigationDirection.Down || direction == NavigationDirection.Right) ? 1 : -1;
+        if ((step < 0 && itemIndex <= 0) || (step > 0 && itemIndex >= itemsControl.ItemCount - 1))
+        {
+            return false;
+        }
+
         for (int candidateIdx = itemIndex + step; candidateIdx >= 0 && candidateIdx < itemsControl.ItemCount; candidateIdx += step)
         {
             if (FocusItemsControlIndex(focusManager, activeTopLevel, itemsControl, candidateIdx, current))
@@ -901,43 +961,111 @@ public sealed class GamepadNavigationRouter
         return false;
     }
 
-    private static bool FocusItemsControlIndex(
+    private bool FocusItemsControlIndex(
         IFocusManager focusManager,
         TopLevel activeTopLevel,
         ItemsControl itemsControl,
         int index,
         Control? referenceControl)
     {
+        if (index < 0 || index >= itemsControl.ItemCount)
+        {
+            return false;
+        }
+
+        double? desiredX = null;
+        if (referenceControl != null)
+        {
+            Point? refPos = referenceControl.TranslatePoint(
+                new Point(referenceControl.Bounds.Width * 0.5, 0),
+                itemsControl);
+            if (refPos.HasValue)
+            {
+                desiredX = refPos.Value.X;
+            }
+        }
+
         itemsControl.ScrollIntoView(index);
         itemsControl.UpdateLayout();
 
         Control? container = itemsControl.ContainerFromIndex(index);
+        if (TryFocusRealizedContainer(focusManager, activeTopLevel, itemsControl, container, desiredX))
+        {
+            return true;
+        }
+
+        if (container != null)
+        {
+            return false;
+        }
+
+        bool completed = false;
+        EventHandler<ContainerPreparedEventArgs>? preparedHandler = null;
+
+        void CompleteDelayedFocus(Control? realized)
+        {
+            if (completed) return;
+            if (preparedHandler != null)
+            {
+                itemsControl.ContainerPrepared -= preparedHandler;
+                preparedHandler = null;
+            }
+
+            if (realized == null)
+            {
+                realized = itemsControl.ContainerFromIndex(index);
+            }
+
+            if (!itemsControl.IsAttachedToVisualTree() || !itemsControl.IsVisible)
+            {
+                completed = true;
+                return;
+            }
+
+            if (TryFocusRealizedContainer(focusManager, activeTopLevel, itemsControl, realized, desiredX))
+            {
+                completed = true;
+            }
+        }
+
+        preparedHandler = (_, e) =>
+        {
+            if (e.Index != index) return;
+            Dispatcher.UIThread.Post(() => CompleteDelayedFocus(e.Container), DispatcherPriority.Loaded);
+        };
+        itemsControl.ContainerPrepared += preparedHandler;
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (completed) return;
+            itemsControl.UpdateLayout();
+            CompleteDelayedFocus(itemsControl.ContainerFromIndex(index));
+            completed = true;
+            if (preparedHandler != null)
+            {
+                itemsControl.ContainerPrepared -= preparedHandler;
+                preparedHandler = null;
+            }
+        }, DispatcherPriority.Loaded);
+
+        return true;
+    }
+
+    private bool TryFocusRealizedContainer(
+        IFocusManager focusManager,
+        TopLevel activeTopLevel,
+        ItemsControl itemsControl,
+        Control? container,
+        double? desiredX)
+    {
         if (container == null || !container.IsVisible)
         {
             return false;
         }
 
-        Control? target = null;
-        if (CanFocusControl(container))
-        {
-            target = container;
-        }
-        else
-        {
-            double? desiredX = null;
-            if (referenceControl != null)
-            {
-                Point? refPos = referenceControl.TranslatePoint(
-                    new Point(referenceControl.Bounds.Width * 0.5, 0),
-                    itemsControl);
-                if (refPos.HasValue)
-                {
-                    desiredX = refPos.Value.X;
-                }
-            }
-
-            target = FindBestFocusableInContainer(container, activeTopLevel, desiredX, itemsControl);
-        }
+        Control? target = CanFocusControl(container)
+            ? container
+            : FindBestFocusableInContainer(container, activeTopLevel, desiredX, itemsControl);
 
         if (target == null)
         {
@@ -947,6 +1075,10 @@ public sealed class GamepadNavigationRouter
         focusManager.Focus(target, NavigationMethod.Directional, KeyModifiers.None);
         target.BringIntoView();
         container.BringIntoView();
+        if (activeTopLevel is Window win)
+        {
+            _windowStack.OnFocused(win, target);
+        }
         return true;
     }
 
@@ -1278,7 +1410,7 @@ public sealed class GamepadNavigationRouter
 
         if (bestItem == null)
         {
-            return false;
+            return bestList.ItemCount > 0 && FocusItemsControlIndex(focusManager, activeTopLevel, bestList, 0, current);
         }
 
         focusManager.Focus(bestItem, NavigationMethod.Directional, KeyModifiers.None);

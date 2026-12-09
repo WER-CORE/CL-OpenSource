@@ -1,0 +1,286 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using CL.Core.Input;
+using CL.Core.Models;
+using CL.Core.Services;
+using Xunit;
+
+namespace CL.Core.Tests;
+
+[Collection("ServiceLocatorAndSettings")]
+public class GamepadDesktopEmulationTests
+{
+    private sealed class MockInputInjector : IInputInjector
+    {
+        public bool IsAvailable { get; set; } = true;
+        public int WarmUpCalls { get; private set; }
+        public List<VirtualKey> KeyDownEvents { get; } = new();
+        public List<VirtualKey> KeyUpEvents { get; } = new();
+        public List<(int Dx, int Dy)> MouseMoves { get; } = new();
+        public List<MouseButton> MouseDownEvents { get; } = new();
+        public List<MouseButton> MouseUpEvents { get; } = new();
+        public List<int> WheelEvents { get; } = new();
+
+        public void WarmUp() => WarmUpCalls++;
+        public void KeyDown(VirtualKey key) => KeyDownEvents.Add(key);
+        public void KeyUp(VirtualKey key) => KeyUpEvents.Add(key);
+        public void MouseMoveRelative(int dx, int dy) => MouseMoves.Add((dx, dy));
+        public void MouseDown(MouseButton button) => MouseDownEvents.Add(button);
+        public void MouseUp(MouseButton button) => MouseUpEvents.Add(button);
+        public void MouseWheel(int delta) => WheelEvents.Add(delta);
+    }
+
+    private static GamepadEmulationInput MakeInput(
+        bool isConnected = true,
+        float lx = 0f,
+        float ly = 0f,
+        float rx = 0f,
+        float ry = 0f,
+        float lt = 0f,
+        float rt = 0f,
+        bool a = false,
+        bool b = false,
+        bool x = false,
+        bool y = false,
+        bool lb = false,
+        bool rb = false,
+        bool start = false,
+        bool back = false,
+        bool r3 = false,
+        bool up = false,
+        bool down = false,
+        bool left = false,
+        bool right = false) => new(
+        isConnected, lx, ly, rx, ry, lt, rt,
+        a, b, x, y, lb, rb, start, back, r3,
+        up, down, left, right);
+
+    [Fact]
+    public void LeftStick_MapsToWasd_WithDeadzoneAndDifferentialEdges()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock)
+        {
+            Mode = GamepadEmulationMode.AllVersions,
+            StickDeadzone = 0.25f
+        };
+
+        service.Update(MakeInput(lx: 0.20f, ly: -0.20f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Empty(mock.KeyDownEvents);
+        Assert.Empty(mock.KeyUpEvents);
+
+        service.Update(MakeInput(lx: -0.80f, ly: -0.60f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Contains(VirtualKey.W, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.A, mock.KeyDownEvents);
+        Assert.Equal(2, mock.KeyDownEvents.Count);
+
+        service.Update(MakeInput(lx: -0.85f, ly: -0.70f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Equal(2, mock.KeyDownEvents.Count);
+        Assert.Empty(mock.KeyUpEvents);
+
+        service.Update(MakeInput(lx: 0.75f, ly: 0.50f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Contains(VirtualKey.W, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.A, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.S, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.D, mock.KeyDownEvents);
+    }
+
+    [Fact]
+    public void RightStick_ProducesNonLinearMouseDelta_AndRespectsInvertLookY()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock)
+        {
+            Mode = GamepadEmulationMode.AllVersions,
+            LookSensitivity = 1.5f,
+            InvertLookY = false
+        };
+
+        service.Update(MakeInput(rx: 0.10f, ry: 0.10f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Empty(mock.MouseMoves);
+
+        service.Update(MakeInput(rx: 0.80f, ry: 0.60f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Single(mock.MouseMoves);
+        var (dxNormal, dyNormal) = mock.MouseMoves[0];
+        Assert.True(dxNormal > 0);
+        Assert.True(dyNormal > 0);
+
+        mock.MouseMoves.Clear();
+        service.InvertLookY = true;
+        service.Update(MakeInput(rx: 0.80f, ry: 0.60f), 16.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Single(mock.MouseMoves);
+        var (dxInverted, dyInverted) = mock.MouseMoves[0];
+        Assert.True(dxInverted > 0);
+        Assert.True(dyInverted < 0);
+    }
+
+    [Fact]
+    public void RightStick_RadialDeadzoneAndTwoZoneCurve_StartsFromZeroWithoutJump()
+    {
+        Assert.Equal(0.0, GamepadDesktopEmulationService.EvaluateLookResponseCurve(0.0), 6);
+        double justAboveZero = GamepadDesktopEmulationService.EvaluateLookResponseCurve(0.02);
+        Assert.True(justAboveZero > 0.0 && justAboveZero < 0.001);
+
+        double innerEdge = GamepadDesktopEmulationService.EvaluateLookResponseCurve(0.70);
+        double justPastInnerEdge = GamepadDesktopEmulationService.EvaluateLookResponseCurve(0.701);
+        Assert.True(justPastInnerEdge > innerEdge);
+        Assert.True(justPastInnerEdge - innerEdge < 0.01);
+        Assert.Equal(1.0, GamepadDesktopEmulationService.EvaluateLookResponseCurve(1.0), 6);
+    }
+
+    [Fact]
+    public void RightStick_EmaSmoothingAndDeltaSecondsScaling_RampsSmoothlyAndResetsInDeadzone()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock)
+        {
+            Mode = GamepadEmulationMode.AllVersions,
+            LookSensitivity = 1.0f
+        };
+
+        service.UpdateWithDeltaSeconds(MakeInput(rx: 0.90f, ry: 0f), 0.008, true, true, LoaderType.Vanilla, "1.21.4");
+        int firstTickDx = mock.MouseMoves.Count > 0 ? mock.MouseMoves[0].Dx : 0;
+
+        mock.MouseMoves.Clear();
+        service.UpdateWithDeltaSeconds(MakeInput(rx: 0.90f, ry: 0f), 0.008, true, true, LoaderType.Vanilla, "1.21.4");
+        int secondTickDx = mock.MouseMoves.Count > 0 ? mock.MouseMoves[0].Dx : 0;
+
+        mock.MouseMoves.Clear();
+        service.UpdateWithDeltaSeconds(MakeInput(rx: 0.90f, ry: 0f), 0.008, true, true, LoaderType.Vanilla, "1.21.4");
+        int thirdTickDx = mock.MouseMoves.Count > 0 ? mock.MouseMoves[0].Dx : 0;
+
+        Assert.True(firstTickDx > 0);
+        Assert.True(secondTickDx > firstTickDx);
+        Assert.True(thirdTickDx >= secondTickDx);
+
+        service.UpdateWithDeltaSeconds(MakeInput(rx: 0.05f, ry: 0f), 0.008, true, true, LoaderType.Vanilla, "1.21.4");
+
+        mock.MouseMoves.Clear();
+        service.UpdateWithDeltaSeconds(MakeInput(rx: 0.90f, ry: 0f), 0.008, true, true, LoaderType.Vanilla, "1.21.4");
+        int afterResetDx = mock.MouseMoves.Count > 0 ? mock.MouseMoves[0].Dx : 0;
+        Assert.Equal(firstTickDx, afterResetDx);
+
+        var mockLargeDt = new MockInputInjector();
+        using var serviceLargeDt = new GamepadDesktopEmulationService(mockLargeDt)
+        {
+            Mode = GamepadEmulationMode.AllVersions,
+            LookSensitivity = 1.0f
+        };
+        serviceLargeDt.UpdateWithDeltaSeconds(MakeInput(rx: 0.90f, ry: 0f), 0.016, true, true, LoaderType.Vanilla, "1.21.4");
+        int largerDtDx = mockLargeDt.MouseMoves.Count > 0 ? mockLargeDt.MouseMoves[0].Dx : 0;
+        Assert.True(largerDtDx > firstTickDx);
+    }
+
+    [Fact]
+    public void FocusLoss_ForceReleasesAllHeldKeysAndMouseButtons()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock)
+        {
+            Mode = GamepadEmulationMode.VanillaAndHistorical
+        };
+
+        bool active = service.Update(
+            MakeInput(ly: -0.9f, rt: 0.8f, lt: 0.9f, a: true, b: true, x: true, rb: true, lb: true, start: true, back: true, r3: true, up: true),
+            16.0,
+            isGameRunning: true,
+            isGameWindowFocused: true,
+            LoaderType.Vanilla,
+            "b1.7.3");
+
+        Assert.True(active);
+        Assert.True(service.IsEmulationActive);
+        Assert.Contains(VirtualKey.W, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.Space, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.LeftShift, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.E, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.Escape, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.Tab, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.F5, mock.KeyDownEvents);
+        Assert.Contains(VirtualKey.Up, mock.KeyDownEvents);
+        Assert.Contains(MouseButton.Left, mock.MouseDownEvents);
+        Assert.Contains(MouseButton.Right, mock.MouseDownEvents);
+        Assert.Contains(-1, mock.WheelEvents);
+        Assert.Contains(1, mock.WheelEvents);
+
+        bool stillActive = service.Update(
+            MakeInput(ly: -0.9f, rt: 0.8f, lt: 0.9f, a: true, b: true, x: true, start: true, back: true, r3: true, up: true),
+            16.0,
+            isGameRunning: true,
+            isGameWindowFocused: false,
+            LoaderType.Vanilla,
+            "b1.7.3");
+
+        Assert.False(stillActive);
+        Assert.False(service.IsEmulationActive);
+        Assert.Contains(VirtualKey.W, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.Space, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.LeftShift, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.E, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.Escape, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.Tab, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.F5, mock.KeyUpEvents);
+        Assert.Contains(VirtualKey.Up, mock.KeyUpEvents);
+        Assert.Contains(MouseButton.Left, mock.MouseUpEvents);
+        Assert.Contains(MouseButton.Right, mock.MouseUpEvents);
+    }
+
+    [Fact]
+    public void ShouldEmulateForVersion_MatchesConfiguredMode()
+    {
+        Assert.False(GamepadDesktopEmulationService.ShouldEmulateForVersion(GamepadEmulationMode.Disabled, LoaderType.Vanilla, "1.21.4"));
+        Assert.True(GamepadDesktopEmulationService.ShouldEmulateForVersion(GamepadEmulationMode.VanillaAndHistorical, LoaderType.Vanilla, "1.21.4"));
+        Assert.True(GamepadDesktopEmulationService.ShouldEmulateForVersion(GamepadEmulationMode.VanillaAndHistorical, LoaderType.Babric, "b1.7.3"));
+        Assert.False(GamepadDesktopEmulationService.ShouldEmulateForVersion(GamepadEmulationMode.VanillaAndHistorical, LoaderType.Fabric, "1.21.4"));
+        Assert.True(GamepadDesktopEmulationService.ShouldEmulateForVersion(GamepadEmulationMode.AllVersions, LoaderType.Fabric, "1.21.4"));
+    }
+
+    [Fact]
+    public void SettingsManager_PersistsAndReloadsGamepadEmulationSettings()
+    {
+        string prevFolder = SettingsManager.FolderPath;
+        AppSettings prevSettings = SettingsManager.Default;
+        string tempDir = Path.Combine(Path.GetTempPath(), $"cl-gamepad-emu-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempDir);
+
+        try
+        {
+            SettingsManager.FolderPath = tempDir;
+            SettingsManager.Default = new AppSettings
+            {
+                GamepadEmulationMode = GamepadEmulationMode.AllVersions,
+                GamepadLookSensitivity = 1.8,
+                GamepadInvertLookY = true,
+                HideGamepadEmulationHint = true
+            };
+            SettingsManager.Save();
+
+            SettingsManager.Default = new AppSettings();
+            SettingsManager.Load();
+
+            Assert.Equal(GamepadEmulationMode.AllVersions, SettingsManager.Default.GamepadEmulationMode);
+            Assert.Equal(1.8, SettingsManager.Default.GamepadLookSensitivity, 2);
+            Assert.True(SettingsManager.Default.GamepadInvertLookY);
+            Assert.True(SettingsManager.Default.HideGamepadEmulationHint);
+        }
+        finally
+        {
+            SettingsManager.FolderPath = prevFolder;
+            SettingsManager.Default = prevSettings;
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void WarmUp_InvokesInjectorWarmUp()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock);
+
+        service.WarmUp();
+        service.WarmUp();
+
+        Assert.Equal(2, mock.WarmUpCalls);
+    }
+}

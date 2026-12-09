@@ -97,9 +97,8 @@
                                         <Setter Property="BorderThickness" Value="2" />
                                         <Setter Property="BorderBrush" Value="Transparent" />
                                     </Style>
-                                    <Style Selector="ListBoxItem:focus-visible Border.WorldCardBorder">
+                                    <Style Selector="Window.gamepad-nav ListBoxItem:focus-visible Border.WorldCardBorder">
                                         <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
-                                        <Setter Property="Background" Value="{DynamicResource GamepadFocusFillBrush}" />
                                     </Style>
                                 </ListBox.Styles>
                                 <ListBox.ItemTemplate>
@@ -183,7 +182,7 @@
                                 <Style Selector="Button:pointerover /template/ Border#bdr">
                                     <Setter Property="Background" Value="#33FFFFFF"/>
                                 </Style>
-                                <Style Selector="Button:focus-visible /template/ Border#bdr">
+                                <Style Selector="Window.gamepad-nav Button:focus-visible /template/ Border#bdr">
                                     <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
                                     <Setter Property="BorderThickness" Value="2"/>
                                 </Style>

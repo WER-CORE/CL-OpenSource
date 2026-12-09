@@ -1,0 +1,623 @@
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace CL.Core.Input;
+
+public static class PlatformInputInjectorFactory
+{
+    public static IInputInjector Create()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new WindowsInputInjector();
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            return new LinuxInputInjector();
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            return new MacInputInjector();
+        }
+
+        return new NoOpInputInjector();
+    }
+}
+
+public sealed class NoOpInputInjector : IInputInjector
+{
+    public bool IsAvailable => false;
+    public void KeyDown(VirtualKey key) { }
+    public void KeyUp(VirtualKey key) { }
+    public void MouseMoveRelative(int dx, int dy) { }
+    public void MouseDown(MouseButton button) { }
+    public void MouseUp(MouseButton button) { }
+    public void MouseWheel(int delta) { }
+}
+
+public sealed class WindowsInputInjector : IInputInjector
+{
+    private const uint INPUT_MOUSE = 0;
+    private const uint INPUT_KEYBOARD = 1;
+
+    private const uint KEYEVENTF_EXTENDEDKEY = 0x0001;
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+    private const uint KEYEVENTF_SCANCODE = 0x0008;
+
+    private const uint MOUSEEVENTF_MOVE = 0x0001;
+    private const uint MOUSEEVENTF_LEFTDOWN = 0x0002;
+    private const uint MOUSEEVENTF_LEFTUP = 0x0004;
+    private const uint MOUSEEVENTF_RIGHTDOWN = 0x0008;
+    private const uint MOUSEEVENTF_RIGHTUP = 0x0010;
+    private const uint MOUSEEVENTF_WHEEL = 0x0800;
+
+    private const uint MAPVK_VK_TO_VSC = 0;
+    private const int WHEEL_DELTA = 120;
+
+    public bool IsAvailable => OperatingSystem.IsWindows();
+
+    public void KeyDown(VirtualKey key) => SendKey(key, isKeyUp: false);
+
+    public void KeyUp(VirtualKey key) => SendKey(key, isKeyUp: true);
+
+    public void MouseMoveRelative(int dx, int dy)
+    {
+        if (!IsAvailable || (dx == 0 && dy == 0)) return;
+        SendMouse(dx, dy, 0, MOUSEEVENTF_MOVE);
+    }
+
+    public void MouseDown(MouseButton button)
+    {
+        if (!IsAvailable) return;
+        uint flag = button == MouseButton.Left ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_RIGHTDOWN;
+        SendMouse(0, 0, 0, flag);
+    }
+
+    public void MouseUp(MouseButton button)
+    {
+        if (!IsAvailable) return;
+        uint flag = button == MouseButton.Left ? MOUSEEVENTF_LEFTUP : MOUSEEVENTF_RIGHTUP;
+        SendMouse(0, 0, 0, flag);
+    }
+
+    public void MouseWheel(int delta)
+    {
+        if (!IsAvailable || delta == 0) return;
+        SendMouse(0, 0, unchecked((uint)(delta * WHEEL_DELTA)), MOUSEEVENTF_WHEEL);
+    }
+
+    private void SendKey(VirtualKey key, bool isKeyUp)
+    {
+        if (!IsAvailable) return;
+        try
+        {
+            (ushort vk, bool isExtended) = ToWindowsVk(key);
+            ushort scanCode = (ushort)MapVirtualKeyW(vk, MAPVK_VK_TO_VSC);
+            uint flags = KEYEVENTF_SCANCODE;
+            if (isExtended) flags |= KEYEVENTF_EXTENDEDKEY;
+            if (isKeyUp) flags |= KEYEVENTF_KEYUP;
+
+            var input = new INPUT
+            {
+                type = INPUT_KEYBOARD,
+                U = new InputUnion
+                {
+                    ki = new KEYBDINPUT
+                    {
+                        wVk = vk,
+                        wScan = scanCode,
+                        dwFlags = flags,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            };
+
+            SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][WinInput] SendKey failed: {ex.Message}");
+        }
+    }
+
+    private static void SendMouse(int dx, int dy, uint mouseData, uint flags)
+    {
+        try
+        {
+            var input = new INPUT
+            {
+                type = INPUT_MOUSE,
+                U = new InputUnion
+                {
+                    mi = new MOUSEINPUT
+                    {
+                        dx = dx,
+                        dy = dy,
+                        mouseData = mouseData,
+                        dwFlags = flags,
+                        time = 0,
+                        dwExtraInfo = IntPtr.Zero
+                    }
+                }
+            };
+
+            SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][WinInput] SendMouse failed: {ex.Message}");
+        }
+    }
+
+    private static (ushort Vk, bool IsExtended) ToWindowsVk(VirtualKey key) => key switch
+    {
+        VirtualKey.W => (0x57, false),
+        VirtualKey.A => (0x41, false),
+        VirtualKey.S => (0x53, false),
+        VirtualKey.D => (0x44, false),
+        VirtualKey.Space => (0x20, false),
+        VirtualKey.LeftShift => (0xA0, false),
+        VirtualKey.E => (0x45, false),
+        VirtualKey.Q => (0x51, false),
+        VirtualKey.Escape => (0x1B, false),
+        VirtualKey.Tab => (0x09, false),
+        VirtualKey.F5 => (0x74, false),
+        VirtualKey.Up => (0x26, true),
+        VirtualKey.Down => (0x28, true),
+        VirtualKey.Left => (0x25, true),
+        VirtualKey.Right => (0x27, true),
+        _ => (0, false)
+    };
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern uint SendInput(uint nInputs, INPUT[] pInputs, int cbSize);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKeyW(uint uCode, uint uMapType);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct INPUT
+    {
+        public uint type;
+        public InputUnion U;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    private struct InputUnion
+    {
+        [FieldOffset(0)]
+        public MOUSEINPUT mi;
+        [FieldOffset(0)]
+        public KEYBDINPUT ki;
+        [FieldOffset(0)]
+        public HARDWAREINPUT hi;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MOUSEINPUT
+    {
+        public int dx;
+        public int dy;
+        public uint mouseData;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct KEYBDINPUT
+    {
+        public ushort wVk;
+        public ushort wScan;
+        public uint dwFlags;
+        public uint time;
+        public IntPtr dwExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct HARDWAREINPUT
+    {
+        public uint uMsg;
+        public ushort wParamL;
+        public ushort wParamH;
+    }
+}
+
+public sealed class LinuxInputInjector : IInputInjector, IDisposable
+{
+    private IntPtr _display;
+    private bool _available;
+    private bool _disposed;
+
+    public LinuxInputInjector()
+    {
+        EnsureDisplayInitialized();
+    }
+
+    public bool IsAvailable => EnsureDisplayInitialized();
+
+    private bool EnsureDisplayInitialized()
+    {
+        if (_disposed || !OperatingSystem.IsLinux()) return false;
+        if (_display != IntPtr.Zero && _available) return true;
+
+        try
+        {
+            if (TryOpenDisplayCandidate(null) ||
+                TryOpenDisplayCandidate(":0") ||
+                TryOpenDisplayCandidate(":1"))
+            {
+                return true;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][LinuxInput] X11/XTest unavailable: {ex.Message}");
+            if (_display != IntPtr.Zero)
+            {
+                try { XCloseDisplay(_display); } catch { }
+                _display = IntPtr.Zero;
+            }
+            _available = false;
+        }
+
+        return false;
+    }
+
+    private bool TryOpenDisplayCandidate(string? displayName)
+    {
+        IntPtr candidate = string.IsNullOrWhiteSpace(displayName)
+            ? XOpenDisplay(IntPtr.Zero)
+            : XOpenDisplayByName(displayName);
+
+        if (candidate == IntPtr.Zero) return false;
+
+        if (XTestQueryExtension(candidate, out _, out _, out _, out _) == 0)
+        {
+            XCloseDisplay(candidate);
+            return false;
+        }
+
+        _display = candidate;
+        _available = true;
+        return true;
+    }
+
+    public void WarmUp()
+    {
+        if (!EnsureDisplayInitialized()) return;
+        try
+        {
+            XTestFakeRelativeMotionEvent(_display, 0, 0, 0);
+            XFlush(_display);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][LinuxInput] WarmUp failed: {ex.Message}");
+        }
+    }
+
+    public void KeyDown(VirtualKey key) => SendKey(key, true);
+
+    public void KeyUp(VirtualKey key) => SendKey(key, false);
+
+    public void MouseMoveRelative(int dx, int dy)
+    {
+        if (!EnsureDisplayInitialized() || (dx == 0 && dy == 0)) return;
+        try
+        {
+            XTestFakeRelativeMotionEvent(_display, dx, dy, 0);
+            XFlush(_display);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][LinuxInput] MouseMoveRelative failed: {ex.Message}");
+        }
+    }
+
+    public void MouseDown(MouseButton button)
+    {
+        if (!IsAvailable) return;
+        SendMouseButton(button == MouseButton.Left ? 1u : 3u, true);
+    }
+
+    public void MouseUp(MouseButton button)
+    {
+        if (!IsAvailable) return;
+        SendMouseButton(button == MouseButton.Left ? 1u : 3u, false);
+    }
+
+    public void MouseWheel(int delta)
+    {
+        if (!IsAvailable || delta == 0) return;
+        uint btn = delta > 0 ? 4u : 5u;
+        int steps = Math.Abs(delta);
+        for (int i = 0; i < steps; i++)
+        {
+            SendMouseButton(btn, true);
+            SendMouseButton(btn, false);
+        }
+    }
+
+    private void SendKey(VirtualKey key, bool isPress)
+    {
+        if (!IsAvailable) return;
+        try
+        {
+            ulong keysym = ToX11Keysym(key);
+            if (keysym == 0) return;
+            uint keycode = XKeysymToKeycode(_display, keysym);
+            if (keycode == 0) return;
+            XTestFakeKeyEvent(_display, keycode, isPress ? 1 : 0, 0);
+            XFlush(_display);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][LinuxInput] SendKey failed: {ex.Message}");
+        }
+    }
+
+    private void SendMouseButton(uint button, bool isPress)
+    {
+        try
+        {
+            XTestFakeButtonEvent(_display, button, isPress ? 1 : 0, 0);
+            XFlush(_display);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][LinuxInput] SendMouseButton failed: {ex.Message}");
+        }
+    }
+
+    private static ulong ToX11Keysym(VirtualKey key) => key switch
+    {
+        VirtualKey.W => 0x0077,
+        VirtualKey.A => 0x0061,
+        VirtualKey.S => 0x0073,
+        VirtualKey.D => 0x0064,
+        VirtualKey.Space => 0x0020,
+        VirtualKey.LeftShift => 0xFFE1,
+        VirtualKey.E => 0x0065,
+        VirtualKey.Q => 0x0071,
+        VirtualKey.Escape => 0xFF1B,
+        VirtualKey.Tab => 0xFF09,
+        VirtualKey.F5 => 0xFFC2,
+        VirtualKey.Up => 0xFF52,
+        VirtualKey.Down => 0xFF54,
+        VirtualKey.Left => 0xFF51,
+        VirtualKey.Right => 0xFF53,
+        _ => 0
+    };
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _available = false;
+        if (_display != IntPtr.Zero)
+        {
+            try { XCloseDisplay(_display); } catch { }
+            _display = IntPtr.Zero;
+        }
+    }
+
+    [DllImport("libX11.so.6")]
+    private static extern IntPtr XOpenDisplay(IntPtr displayName);
+
+    [DllImport("libX11.so.6", EntryPoint = "XOpenDisplay", CharSet = CharSet.Ansi)]
+    private static extern IntPtr XOpenDisplayByName(string? displayName);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XCloseDisplay(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XFlush(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern uint XKeysymToKeycode(IntPtr display, ulong keysym);
+
+    [DllImport("libXtst.so.6")]
+    private static extern int XTestQueryExtension(IntPtr display, out int eventBase, out int errorBase, out int major, out int minor);
+
+    [DllImport("libXtst.so.6")]
+    private static extern int XTestFakeKeyEvent(IntPtr display, uint keycode, int isPress, ulong delay);
+
+    [DllImport("libXtst.so.6")]
+    private static extern int XTestFakeButtonEvent(IntPtr display, uint button, int isPress, ulong delay);
+
+    [DllImport("libXtst.so.6")]
+    private static extern int XTestFakeRelativeMotionEvent(IntPtr display, int x, int y, ulong delay);
+}
+
+public sealed class MacInputInjector : IInputInjector
+{
+    private const uint kCGHIDEventTap = 0;
+    private const uint kCGEventLeftMouseDown = 1;
+    private const uint kCGEventLeftMouseUp = 2;
+    private const uint kCGEventRightMouseDown = 3;
+    private const uint kCGEventRightMouseUp = 4;
+    private const uint kCGEventMouseMoved = 5;
+    private const uint kCGMouseButtonLeft = 0;
+    private const uint kCGMouseButtonRight = 1;
+    private const uint kCGScrollEventUnitLine = 1;
+    private const uint kCGMouseEventDeltaX = 4;
+    private const uint kCGMouseEventDeltaY = 5;
+
+    public bool IsAvailable => OperatingSystem.IsMacOS();
+
+    public void KeyDown(VirtualKey key) => SendKey(key, true);
+
+    public void KeyUp(VirtualKey key) => SendKey(key, false);
+
+    public void MouseMoveRelative(int dx, int dy)
+    {
+        if (!IsAvailable || (dx == 0 && dy == 0)) return;
+        try
+        {
+            CGPoint currentPos = GetCurrentMouseLocation();
+            var nextPos = new CGPoint { X = currentPos.X + dx, Y = currentPos.Y + dy };
+            IntPtr evt = CGEventCreateMouseEvent(IntPtr.Zero, kCGEventMouseMoved, nextPos, kCGMouseButtonLeft);
+            if (evt == IntPtr.Zero) return;
+            try
+            {
+                CGEventSetIntegerValueField(evt, kCGMouseEventDeltaX, dx);
+                CGEventSetIntegerValueField(evt, kCGMouseEventDeltaY, dy);
+                CGEventPost(kCGHIDEventTap, evt);
+            }
+            finally
+            {
+                CFRelease(evt);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][MacInput] MouseMoveRelative failed: {ex.Message}");
+        }
+    }
+
+    public void MouseDown(MouseButton button) => SendMouseButton(button, true);
+
+    public void MouseUp(MouseButton button) => SendMouseButton(button, false);
+
+    public void MouseWheel(int delta)
+    {
+        if (!IsAvailable || delta == 0) return;
+        try
+        {
+            IntPtr evt = CGEventCreateScrollWheelEvent(IntPtr.Zero, kCGScrollEventUnitLine, 1, delta);
+            if (evt == IntPtr.Zero) return;
+            try
+            {
+                CGEventPost(kCGHIDEventTap, evt);
+            }
+            finally
+            {
+                CFRelease(evt);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][MacInput] MouseWheel failed: {ex.Message}");
+        }
+    }
+
+    private void SendKey(VirtualKey key, bool isDown)
+    {
+        if (!IsAvailable) return;
+        try
+        {
+            ushort keyCode = ToMacKeyCode(key);
+            IntPtr evt = CGEventCreateKeyboardEvent(IntPtr.Zero, keyCode, isDown);
+            if (evt == IntPtr.Zero) return;
+            try
+            {
+                CGEventPost(kCGHIDEventTap, evt);
+            }
+            finally
+            {
+                CFRelease(evt);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][MacInput] SendKey failed: {ex.Message}");
+        }
+    }
+
+    private void SendMouseButton(MouseButton button, bool isDown)
+    {
+        if (!IsAvailable) return;
+        try
+        {
+            uint eventType = button == MouseButton.Left
+                ? (isDown ? kCGEventLeftMouseDown : kCGEventLeftMouseUp)
+                : (isDown ? kCGEventRightMouseDown : kCGEventRightMouseUp);
+            uint cgBtn = button == MouseButton.Left ? kCGMouseButtonLeft : kCGMouseButtonRight;
+            CGPoint pos = GetCurrentMouseLocation();
+            IntPtr evt = CGEventCreateMouseEvent(IntPtr.Zero, eventType, pos, cgBtn);
+            if (evt == IntPtr.Zero) return;
+            try
+            {
+                CGEventPost(kCGHIDEventTap, evt);
+            }
+            finally
+            {
+                CFRelease(evt);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[Gamepad][MacInput] SendMouseButton failed: {ex.Message}");
+        }
+    }
+
+    private static CGPoint GetCurrentMouseLocation()
+    {
+        IntPtr evt = CGEventCreate(IntPtr.Zero);
+        if (evt == IntPtr.Zero) return default;
+        try
+        {
+            return CGEventGetLocation(evt);
+        }
+        finally
+        {
+            CFRelease(evt);
+        }
+    }
+
+    private static ushort ToMacKeyCode(VirtualKey key) => key switch
+    {
+        VirtualKey.W => 13,
+        VirtualKey.A => 0,
+        VirtualKey.S => 1,
+        VirtualKey.D => 2,
+        VirtualKey.Space => 49,
+        VirtualKey.LeftShift => 56,
+        VirtualKey.E => 14,
+        VirtualKey.Q => 12,
+        VirtualKey.Escape => 53,
+        VirtualKey.Tab => 48,
+        VirtualKey.F5 => 96,
+        VirtualKey.Up => 126,
+        VirtualKey.Down => 125,
+        VirtualKey.Left => 123,
+        VirtualKey.Right => 124,
+        _ => 0
+    };
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct CGPoint
+    {
+        public double X;
+        public double Y;
+    }
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern IntPtr CGEventCreate(IntPtr source);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern CGPoint CGEventGetLocation(IntPtr evt);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern IntPtr CGEventCreateKeyboardEvent(IntPtr source, ushort virtualKey, [MarshalAs(UnmanagedType.I1)] bool keyDown);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern IntPtr CGEventCreateMouseEvent(IntPtr source, uint mouseType, CGPoint mouseCursorPosition, uint mouseButton);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern IntPtr CGEventCreateScrollWheelEvent(IntPtr source, uint units, uint wheelCount, int wheel1);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern void CGEventSetIntegerValueField(IntPtr evt, uint field, long value);
+
+    [DllImport("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")]
+    private static extern void CGEventPost(uint tap, IntPtr evt);
+
+    [DllImport("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")]
+    private static extern void CFRelease(IntPtr cf);
+}

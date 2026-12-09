@@ -647,24 +647,19 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } mainWindow })
             return;
 
-        var options = new FilePickerOpenOptions
+        var filters = new[]
         {
-            Title = "Оберіть файл мод-паку",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Modpack Files")
-                {
-                    Patterns = new[] { "*.zip", "*.mrpack" }
-                }
-            }
+            new AppFileTypeFilter("Modpack Files", new[] { "*.zip", "*.mrpack" })
         };
 
-        var result = await StorageDialogHelper.OpenFilePickerAsync(options);
-        if (result == null || result.Count == 0) return;
+        string? archivePath = await AppFileDialogService.Current.PickFileAsync(
+            null,
+            LocalizationManager.GetString("Modpacks.SelectModpackArchive", "Оберіть файл мод-паку"),
+            filters);
 
-        string? archivePath = StorageItemHelper.TryGetSafeLocalPath(result[0]);
-        if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath))
+        if (string.IsNullOrWhiteSpace(archivePath)) return;
+
+        if (!File.Exists(archivePath))
         {
             AvaloniaDialogService.Show(
                 LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
