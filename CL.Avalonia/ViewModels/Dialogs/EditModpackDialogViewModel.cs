@@ -32,6 +32,9 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     private readonly ModpackService _modpackService;
     private ModpackInfo _modpack = null!;
     private bool _isInitializing;
+    private bool _isPopulatingJavaList;
+    private bool _isUpdatingLoaderVersions;
+    private int _loaderFetchGeneration;
 
     public Action? CloseAction { get; set; }
 
@@ -156,13 +159,18 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
     public async Task InitializeAsync(ModpackInfo modpack)
     {
+        string targetMcVersion;
+        string targetLoaderVersion;
+        string targetJavaPath;
+
         _isInitializing = true;
         try
         {
             _modpack = modpack;
-            var targetMcVersion = modpack.MinecraftVersion ?? "";
+            targetMcVersion = modpack.MinecraftVersion ?? "";
             var targetLoaderType = modpack.LoaderType ?? "Vanilla";
-            var targetLoaderVersion = modpack.LoaderVersion ?? "";
+            targetLoaderVersion = modpack.LoaderVersion ?? "";
+            targetJavaPath = modpack.JavaPath ?? "";
 
             AvailableMcVersions.Clear();
             if (!string.IsNullOrWhiteSpace(targetMcVersion))
@@ -183,7 +191,14 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             IsConsoleLogOpened = modpack.IsConsoleLogOpened;
             Ram = modpack.OPack > 0 ? modpack.OPack : 2048;
             MaxRam = 16384;
-            JavaPath = modpack.JavaPath ?? "";
+
+            AvailableJavaPaths.Clear();
+            if (!string.IsNullOrWhiteSpace(targetJavaPath))
+            {
+                AvailableJavaPaths.Add(targetJavaPath);
+            }
+            JavaPath = targetJavaPath;
+
             WindowWidth = modpack.Wdith > 0 ? modpack.Wdith : 800;
             WindowHeight = modpack.Height > 0 ? modpack.Height : 600;
             EnterInServer = modpack.EnterInServer;
@@ -191,7 +206,14 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
             CheckIsVanilla();
             LoadIcon();
+        }
+        finally
+        {
+            _isInitializing = false;
+        }
 
+        try
+        {
             var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
             var launcher = new MinecraftLauncher(path);
             if (!SettingsManager.Default.OfflineModLauncher)
@@ -212,21 +234,50 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             }
             if (BabricService.IsLoader(LoaderType))
                 UpdateMinecraftVersionFilter();
+        }
+        catch { }
 
+        try
+        {
             var javas = await Task.Run(() => JavaLocator.FindInstalled(SettingsManager.Default.PathLacunher));
-            foreach (var j in javas) AvailableJavaPaths.Add(j);
-            if (!string.IsNullOrEmpty(JavaPath) && !AvailableJavaPaths.Contains(JavaPath))
-                AvailableJavaPaths.Add(JavaPath);
+            StringComparison pathComparison = OperatingSystem.IsWindows()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
 
-            if (!IsVanilla)
+            _isPopulatingJavaList = true;
+            try
             {
-                await LoadLoaderVersionsAsync(targetLoaderVersion);
-                await RefreshListAsync();
+                string currentSavedJava = _modpack?.JavaPath ?? targetJavaPath;
+                foreach (var j in javas)
+                {
+                    if (!AvailableJavaPaths.Any(existing => string.Equals(existing, j, pathComparison)))
+                    {
+                        AvailableJavaPaths.Add(j);
+                    }
+                }
+
+                if (!string.IsNullOrWhiteSpace(currentSavedJava))
+                {
+                    string? matched = AvailableJavaPaths.FirstOrDefault(p => string.Equals(p, currentSavedJava, pathComparison));
+                    if (matched == null)
+                    {
+                        AvailableJavaPaths.Add(currentSavedJava);
+                        matched = currentSavedJava;
+                    }
+                    JavaPath = matched;
+                }
+            }
+            finally
+            {
+                _isPopulatingJavaList = false;
             }
         }
-        finally
+        catch { }
+
+        if (!IsVanilla)
         {
-            _isInitializing = false;
+            await LoadLoaderVersionsAsync(targetLoaderVersion, suppressSave: true, preserveCurrentIfMissing: true);
+            await RefreshListAsync();
         }
     }
 
@@ -428,27 +479,31 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void SaveProperty(string propName, object value)
+    private InstalledModpack BuildFallbackModpack() => new()
     {
-        if (_isInitializing || _modpack == null) return;
+        Name = _modpack.Name,
+        TypeSite = _modpack.TypeSite,
+        MinecraftVersion = _modpack.MinecraftVersion,
+        LoaderVersion = _modpack.LoaderVersion,
+        LoaderType = _modpack.LoaderType,
+        Path = _modpack.Path,
+        PathJson = _modpack.PathJson,
+        UrlImage = _modpack.UrlImage,
+        IsConsoleLogOpened = _modpack.IsConsoleLogOpened,
+        OPack = _modpack.OPack,
+        Wdith = _modpack.Wdith,
+        Height = _modpack.Height,
+        EnterInServer = _modpack.EnterInServer,
+        ServerIP = _modpack.ServerIP,
+        JavaPath = _modpack.JavaPath
+    };
+
+    private void SaveProperty(string propName, object value, bool bypassInitializing = false)
+    {
+        if ((!bypassInitializing && _isInitializing) || _modpack == null) return;
         try
         {
-            string jsonPath = ModpackPaths.InstalledModpacksJson;
-            if (!File.Exists(jsonPath))
-            {
-                jsonPath = Path.Combine(AppContext.BaseDirectory, "Data", "installed_modpacks.json");
-            }
-            if (!File.Exists(jsonPath)) return;
-            string json = File.ReadAllText(jsonPath);
-            var modpacks = System.Text.Json.JsonSerializer.Deserialize<List<InstalledModpack>>(json);
-            var target = modpacks?.FirstOrDefault(p => p.Name.Equals(_modpack.Name, StringComparison.OrdinalIgnoreCase));
-            if (target == null) return;
-
-            var property = typeof(InstalledModpack).GetProperty(propName);
-            if (property == null || !property.CanWrite) return;
-
-            property.SetValue(target, Convert.ChangeType(value, property.PropertyType));
-            File.WriteAllText(jsonPath, System.Text.Json.JsonSerializer.Serialize(modpacks, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+            if (!ModpackService.UpdateModpackProperty(_modpack.Name, propName, value, BuildFallbackModpack())) return;
 
             var localProp = typeof(ModpackInfo).GetProperty(propName);
             localProp?.SetValue(_modpack, Convert.ChangeType(value, localProp.PropertyType));
@@ -481,89 +536,131 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         }
     }
 
+    private void SaveLoader(string loaderType, string loaderVersion)
+    {
+        if (_isInitializing || _modpack == null) return;
+        try
+        {
+            if (!ModpackService.UpdateModpackLoader(_modpack.Name, loaderType, loaderVersion, BuildFallbackModpack())) return;
+
+            _modpack.LoaderType = loaderType;
+            _modpack.LoaderVersion = IsVanilla ? string.Empty : (loaderVersion ?? string.Empty);
+        }
+        catch { }
+    }
+
     partial void OnMinecraftVersionChanged(string value)
     {
         if (_isInitializing || string.IsNullOrEmpty(value)) return;
-        SaveProperty("MinecraftVersion", value);
-        if (!IsVanilla) _ = LoadLoaderVersionsAsync();
+        SaveProperty(nameof(InstalledModpack.MinecraftVersion), value);
+        if (!IsVanilla) _ = LoadLoaderVersionsAsync(preferredVersion: null, suppressSave: false, preserveCurrentIfMissing: false);
     }
-    partial void OnLoaderTypeChanged(string oldValue, string value)
+
+    partial void OnLoaderTypeChanged(string? oldValue, string value)
     {
-        if (_isInitializing) return;
-        if (!BabricService.IsLoader(oldValue) && !BabricService.IsLoader(value))
+        if (_isInitializing || string.IsNullOrWhiteSpace(value)) return;
+
+        CheckIsVanilla();
+
+        bool involvesBabric = BabricService.IsLoader(oldValue) || BabricService.IsLoader(value);
+        string previousMcVersion = MinecraftVersion;
+        if (involvesBabric)
         {
-            SaveProperty("LoaderType", value);
-            CheckIsVanilla();
-            if (!IsVanilla) _ = LoadLoaderVersionsAsync();
-            return;
+            _isInitializing = true;
+            try
+            {
+                UpdateMinecraftVersionFilter();
+            }
+            finally
+            {
+                _isInitializing = false;
+            }
+
+            if (previousMcVersion != MinecraftVersion)
+            {
+                SaveProperty(nameof(InstalledModpack.MinecraftVersion), MinecraftVersion);
+            }
         }
 
-        string previousMcVersion = MinecraftVersion;
-        _isInitializing = true;
+        string initialLoaderVersion = BabricService.IsLoader(value) ? "Auto" : string.Empty;
+        _isUpdatingLoaderVersions = true;
         try
         {
-            CheckIsVanilla();
-            UpdateMinecraftVersionFilter();
             AvailableLoaderVersions.Clear();
-            LoaderVersion = BabricService.IsLoader(value) ? "Auto" : string.Empty;
+            LoaderVersion = initialLoaderVersion;
         }
         finally
         {
-            _isInitializing = false;
+            _isUpdatingLoaderVersions = false;
         }
 
-        SaveProperty("LoaderType", value);
-        if (previousMcVersion != MinecraftVersion)
-            SaveProperty("MinecraftVersion", MinecraftVersion);
-        SaveProperty("LoaderVersion", LoaderVersion);
-        if (!IsVanilla) _ = LoadLoaderVersionsAsync();
+        SaveLoader(value, initialLoaderVersion);
+
+        if (IsVanilla)
+        {
+            _loaderFetchGeneration++;
+            return;
+        }
+
+        _ = LoadLoaderVersionsAsync(preferredVersion: null, suppressSave: false, preserveCurrentIfMissing: false);
     }
+
     partial void OnLoaderVersionChanged(string value)
     {
-        if (_isInitializing || string.IsNullOrEmpty(value)) return;
-        SaveProperty("LoaderVersion", value);
+        if (_isInitializing || _isUpdatingLoaderVersions || string.IsNullOrEmpty(value)) return;
+        SaveLoader(LoaderType, value);
     }
+
     partial void OnIsConsoleLogOpenedChanged(bool value)
     {
         if (_isInitializing) return;
-        SaveProperty("IsConsoleLogOpened", value);
+        SaveProperty(nameof(InstalledModpack.IsConsoleLogOpened), value);
     }
+
     partial void OnRamChanged(int value)
     {
         if (_isInitializing) return;
-        SaveProperty("OPack", value);
+        SaveProperty(nameof(InstalledModpack.OPack), value);
     }
+
     partial void OnJavaPathChanged(string value)
     {
-        if (_isInitializing) return;
-        SaveProperty("JavaPath", value);
+        if (_isInitializing || _isPopulatingJavaList) return;
+        SaveProperty(nameof(InstalledModpack.JavaPath), value ?? string.Empty);
     }
+
     partial void OnWindowWidthChanged(int value)
     {
         if (_isInitializing) return;
-        SaveProperty("Wdith", value);
+        SaveProperty(nameof(InstalledModpack.Wdith), value);
     }
+
     partial void OnWindowHeightChanged(int value)
     {
         if (_isInitializing) return;
-        SaveProperty("Height", value);
+        SaveProperty(nameof(InstalledModpack.Height), value);
     }
+
     partial void OnEnterInServerChanged(bool value)
     {
         if (_isInitializing) return;
-        SaveProperty("EnterInServer", value);
+        SaveProperty(nameof(InstalledModpack.EnterInServer), value);
     }
+
     partial void OnServerIpChanged(string value)
     {
         if (_isInitializing) return;
-        SaveProperty("ServerIP", value);
+        SaveProperty(nameof(InstalledModpack.ServerIP), value ?? string.Empty);
     }
 
-    private async Task LoadLoaderVersionsAsync(string? preferredVersion = null)
+    private async Task LoadLoaderVersionsAsync(
+        string? preferredVersion = null,
+        bool suppressSave = false,
+        bool preserveCurrentIfMissing = false)
     {
-        var currentLoader = preferredVersion ?? LoaderVersion;
-        var mcVersion = MinecraftVersion;
-        string currentLoaderType = LoaderType;
+        int generation = ++_loaderFetchGeneration;
+        string requestedLoader = LoaderType;
+        string mcVersion = MinecraftVersion;
         if (string.IsNullOrEmpty(mcVersion) || IsVanilla) return;
 
         try
@@ -573,39 +670,39 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
                 var list = new List<string>();
                 try
                 {
-                    if (BabricService.IsLoader(currentLoaderType))
+                    if (BabricService.IsLoader(requestedLoader))
                     {
                         list.Add("Auto");
                         if (!SettingsManager.Default.OfflineModLauncher)
                             list.AddRange(await new BabricService().GetLoaderVersionsAsync(mcVersion));
                     }
-                    else if (currentLoaderType == "Forge")
+                    else if (requestedLoader == "Forge")
                     {
                         var fv = await new ForgeVersionLoader(WebHelper.Client).GetForgeVersions(mcVersion);
                         list = fv.Select(x => x.ForgeVersionName).ToList();
                     }
-                    else if (currentLoaderType == "Fabric")
+                    else if (requestedLoader == "Fabric")
                     {
                         var fv = await new FabricInstaller(WebHelper.Client).GetLoaders(mcVersion);
                         list = fv.Select(x => x.Version).OfType<string>().ToList();
                     }
-                    else if (currentLoaderType == "Quilt")
+                    else if (requestedLoader == "Quilt")
                     {
                         var qv = await new QuiltInstaller(WebHelper.Client).GetLoaders(mcVersion);
                         list = qv.Select(x => x.Version).OfType<string>().ToList();
                     }
-                    else if (currentLoaderType == "NeoForge")
+                    else if (requestedLoader == "NeoForge")
                     {
                         var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
                         var nf = await new NoAdNeoForgeInstaller(new MinecraftLauncher(path)).GetNeoForgeVersions(mcVersion);
                         list = nf.Select(x => x.VersionName).OfType<string>().ToList();
                     }
-                    else if (currentLoaderType == "LiteLoader")
+                    else if (requestedLoader == "LiteLoader")
                     {
                         var ll = await new LiteLoaderInstaller(WebHelper.Client).GetAllLiteLoaders();
                         list = ll.Where(l => l.BaseVersion == mcVersion).Select(l => l.Version).OfType<string>().ToList();
                     }
-                    else if (currentLoaderType == "Optifine")
+                    else if (requestedLoader == "Optifine")
                     {
                         var opt = await new OptifineInstaller(WebHelper.Client).GetOptifineVersionsAsync();
                         list = opt.Where(v => v.MinecraftVersion == mcVersion).Select(v => v.Version).ToList();
@@ -615,37 +712,46 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
                 return list;
             });
 
-            if (currentLoaderType != LoaderType || mcVersion != MinecraftVersion) return;
+            if (generation != _loaderFetchGeneration ||
+                !string.Equals(LoaderType, requestedLoader, StringComparison.OrdinalIgnoreCase) ||
+                IsVanilla)
+            {
+                return;
+            }
 
-            if (versions.Count > 0)
+            string selectedVersion = ModpackService.ResolveLoaderVersionSelection(
+                requestedLoader,
+                versions,
+                preferredVersion,
+                preserveCurrentIfMissing);
+
+            _isUpdatingLoaderVersions = true;
+            try
             {
                 AvailableLoaderVersions.Clear();
-                if (!string.IsNullOrEmpty(currentLoader) && !versions.Contains(currentLoader))
+                if (preserveCurrentIfMissing &&
+                    !string.IsNullOrWhiteSpace(preferredVersion) &&
+                    !versions.Contains(preferredVersion, StringComparer.OrdinalIgnoreCase))
                 {
-                    AvailableLoaderVersions.Add(currentLoader);
+                    AvailableLoaderVersions.Add(preferredVersion);
                 }
+
                 foreach (var v in versions)
                 {
                     if (!AvailableLoaderVersions.Contains(v))
                         AvailableLoaderVersions.Add(v);
                 }
 
-                if (!string.IsNullOrEmpty(currentLoader) && AvailableLoaderVersions.Contains(currentLoader))
-                {
-                    LoaderVersion = currentLoader;
-                }
-                else if (AvailableLoaderVersions.Count > 0)
-                {
-                    LoaderVersion = AvailableLoaderVersions[0];
-                }
+                LoaderVersion = selectedVersion;
             }
-            else
+            finally
             {
-                if (!string.IsNullOrEmpty(currentLoader) && !AvailableLoaderVersions.Contains(currentLoader))
-                {
-                    AvailableLoaderVersions.Add(currentLoader);
-                    LoaderVersion = currentLoader;
-                }
+                _isUpdatingLoaderVersions = false;
+            }
+
+            if (!suppressSave)
+            {
+                SaveLoader(requestedLoader, selectedVersion);
             }
         }
         catch { }
@@ -702,7 +808,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
         string targetPath = Path.Combine(_modpack.Path, "icon.png");
         File.Copy(sourcePath, targetPath, true);
-        SaveProperty("UrlImage", targetPath);
+        SaveProperty("UrlImage", targetPath, bypassInitializing: true);
 
         AvaloniaImageHelper.ClearCache();
 

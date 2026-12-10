@@ -58,7 +58,7 @@ namespace CL.Core.Services
 
         private readonly SemaphoreSlim _downloadSemaphore = new SemaphoreSlim(20);
         private readonly SemaphoreSlim _manualPromptLock = new SemaphoreSlim(1, 1);
-        private static readonly object _modpacksJsonLock = new object();
+        private static readonly SemaphoreSlim _modpacksJsonSemaphore = new SemaphoreSlim(1, 1);
         private static ApiClient _cfApiClientInstance;
 
         public ModpackService(GameSessionManager gameSessionManager, GameLaunchService gameLaunchService, ModDownloadService modDownloadService)
@@ -71,46 +71,792 @@ namespace CL.Core.Services
         private async Task<ApiClient> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
         public List<InstalledModpack> LoadInstalledModpacks()
         {
-            lock (_modpacksJsonLock)
+            _modpacksJsonSemaphore.Wait();
+            try
             {
                 string jsonPath = ModpackPaths.InstalledModpacksJson;
-                if (!File.Exists(jsonPath)) return new List<InstalledModpack>();
-
-                string json = File.ReadAllText(jsonPath);
-                var packs = JsonConvert.DeserializeObject<List<InstalledModpack>>(json) ?? new List<InstalledModpack>();
-                foreach (var pack in packs)
-                {
-                    bool isProviderArchive = pack.TypeSite is "Modrinth" or "CurseForge";
-                    if (BabricService.IsLoader(pack.LoaderType) ||
-                        (isProviderArchive && BabricService.SupportsMinecraft(pack.MinecraftVersion) &&
-                         (string.Equals(pack.LoaderType, "Fabric", StringComparison.OrdinalIgnoreCase) ||
-                          string.Equals(pack.LoaderType, "fabric-loader", StringComparison.OrdinalIgnoreCase))))
-                    {
-                        pack.LoaderType = BabricService.Name;
-                    }
-                }
-                return packs;
+                List<InstalledModpack> packs = ReadModpacksFromJsonUnsafe(jsonPath, out _);
+                MergeOrphanedDiskModpacks(packs);
+                return NormalizeAndDeduplicateModpacks(packs);
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
             }
         }
 
         public void DeleteModpack(string modpackName)
         {
-            lock (_modpacksJsonLock)
+            if (string.IsNullOrWhiteSpace(modpackName)) return;
+
+            _modpacksJsonSemaphore.Wait();
+            try
             {
                 string pathToJson = ModpackPaths.InstalledModpacksJson;
                 if (!File.Exists(pathToJson)) return;
 
-                var jsonText = File.ReadAllText(pathToJson);
-                var modpacks = JsonConvert.DeserializeObject<List<InstalledModpack>>(jsonText);
-                if (modpacks == null) return;
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(pathToJson, out bool wasCorrupt);
+                if (wasCorrupt && modpacks.Count == 0) return;
 
-                var modpackToDelete = modpacks.Find(mp => mp.Name == modpackName);
-                if (modpackToDelete != null)
+                int removed = modpacks.RemoveAll(mp => string.Equals(mp.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                if (removed > 0)
                 {
-                    modpacks.Remove(modpackToDelete);
-                    var newJson = JsonConvert.SerializeObject(modpacks, Formatting.Indented);
-                    AtomicFileWriter.WriteAllTextAtomic(pathToJson, newJson);
+                    WriteModpacksJsonAtomicUnsafe(pathToJson, modpacks);
                 }
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        public static void UpsertModpack(InstalledModpack modpack, bool replaceExisting = true)
+        {
+            if (modpack == null || string.IsNullOrWhiteSpace(modpack.Name)) return;
+
+            _modpacksJsonSemaphore.Wait();
+            try
+            {
+                string jsonPath = ModpackPaths.InstalledModpacksJson;
+                string? dir = Path.GetDirectoryName(jsonPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
+                if (wasCorrupt && File.Exists(jsonPath))
+                {
+                    TryBackupCorruptModpacksJson(jsonPath);
+                    MergeOrphanedDiskModpacks(modpacks);
+                }
+
+                NormalizeSingleModpack(modpack, GetEffectiveLauncherPath());
+
+                int existingIndex = modpacks.FindIndex(m => string.Equals(m.Name, modpack.Name, StringComparison.OrdinalIgnoreCase));
+                if (existingIndex >= 0)
+                {
+                    if (!replaceExisting) return;
+                    modpacks[existingIndex] = modpack;
+                }
+                else
+                {
+                    modpacks.Add(modpack);
+                }
+
+                WriteModpacksJsonAtomicUnsafe(jsonPath, modpacks);
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        public void SaveModpack(InstalledModpack modpack)
+        {
+            UpsertModpack(modpack, replaceExisting: true);
+        }
+
+        public static string ResolveLoaderVersionSelection(
+            string? loaderType,
+            IReadOnlyList<string>? availableVersions,
+            string? preferredVersion,
+            bool preservePreferredIfMissing)
+        {
+            if (string.IsNullOrWhiteSpace(loaderType) ||
+                string.Equals(loaderType, "Vanilla", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(loaderType, "Vanila", StringComparison.OrdinalIgnoreCase))
+            {
+                return string.Empty;
+            }
+
+            if (availableVersions is { Count: > 0 })
+            {
+                if (!string.IsNullOrWhiteSpace(preferredVersion) &&
+                    availableVersions.Contains(preferredVersion, StringComparer.OrdinalIgnoreCase))
+                {
+                    return availableVersions.First(v => string.Equals(v, preferredVersion, StringComparison.OrdinalIgnoreCase));
+                }
+
+                return availableVersions[0];
+            }
+
+            return preservePreferredIfMissing && !string.IsNullOrWhiteSpace(preferredVersion)
+                ? preferredVersion
+                : string.Empty;
+        }
+
+        public static bool UpdateModpackLoader(
+            string modpackName,
+            string loaderType,
+            string loaderVersion,
+            InstalledModpack? fallbackModpack = null)
+        {
+            if (string.IsNullOrWhiteSpace(modpackName) || string.IsNullOrWhiteSpace(loaderType)) return false;
+
+            _modpacksJsonSemaphore.Wait();
+            try
+            {
+                string jsonPath = ResolveExistingModpacksJsonPath();
+                if (string.IsNullOrWhiteSpace(jsonPath)) return false;
+
+                string? dir = Path.GetDirectoryName(jsonPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
+                if (wasCorrupt && File.Exists(jsonPath))
+                {
+                    TryBackupCorruptModpacksJson(jsonPath);
+                    MergeOrphanedDiskModpacks(modpacks);
+                }
+
+                InstalledModpack? target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                if (target == null)
+                {
+                    MergeOrphanedDiskModpacks(modpacks);
+                    target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (target == null && fallbackModpack != null)
+                {
+                    NormalizeSingleModpack(fallbackModpack, GetEffectiveLauncherPath());
+                    modpacks.Add(fallbackModpack);
+                    target = fallbackModpack;
+                }
+
+                if (target == null) return false;
+
+                bool isVanilla = string.Equals(loaderType, "Vanilla", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(loaderType, "Vanila", StringComparison.OrdinalIgnoreCase);
+                target.LoaderType = loaderType.Trim();
+                target.LoaderVersion = isVanilla ? string.Empty : (loaderVersion ?? string.Empty);
+
+                WriteModpacksJsonAtomicUnsafe(jsonPath, modpacks);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to update modpack loader: {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        public static bool UpdateModpackProperty(
+            string modpackName,
+            string propertyName,
+            object? value,
+            InstalledModpack? fallbackModpack = null)
+        {
+            if (string.IsNullOrWhiteSpace(modpackName) || string.IsNullOrWhiteSpace(propertyName)) return false;
+
+            _modpacksJsonSemaphore.Wait();
+            try
+            {
+                string jsonPath = ResolveExistingModpacksJsonPath();
+                if (string.IsNullOrWhiteSpace(jsonPath)) return false;
+
+                string? dir = Path.GetDirectoryName(jsonPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
+                if (wasCorrupt && File.Exists(jsonPath))
+                {
+                    TryBackupCorruptModpacksJson(jsonPath);
+                    MergeOrphanedDiskModpacks(modpacks);
+                }
+
+                InstalledModpack? target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                if (target == null)
+                {
+                    MergeOrphanedDiskModpacks(modpacks);
+                    target = modpacks.FirstOrDefault(p => string.Equals(p.Name, modpackName, StringComparison.OrdinalIgnoreCase));
+                }
+
+                if (target == null && fallbackModpack != null)
+                {
+                    NormalizeSingleModpack(fallbackModpack, GetEffectiveLauncherPath());
+                    modpacks.Add(fallbackModpack);
+                    target = fallbackModpack;
+                }
+
+                if (target == null) return false;
+
+                var property = typeof(InstalledModpack).GetProperty(propertyName);
+                if (property == null || !property.CanWrite) return false;
+
+                object? converted = value == null ? null : Convert.ChangeType(value, property.PropertyType);
+                property.SetValue(target, converted);
+
+                WriteModpacksJsonAtomicUnsafe(jsonPath, modpacks);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to update modpack property '{propertyName}': {ex.Message}");
+                return false;
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        public static void RemapModpackPaths(string oldBasePath, string newBasePath)
+        {
+            if (string.IsNullOrWhiteSpace(oldBasePath) || string.IsNullOrWhiteSpace(newBasePath)) return;
+
+            _modpacksJsonSemaphore.Wait();
+            try
+            {
+                string jsonPath = ResolveExistingModpacksJsonPath();
+                if (string.IsNullOrWhiteSpace(jsonPath) || !File.Exists(jsonPath)) return;
+
+                List<InstalledModpack> modpacks = ReadModpacksFromJsonUnsafe(jsonPath, out bool wasCorrupt);
+                if (wasCorrupt && modpacks.Count == 0) return;
+
+                string normalizedOld = NormalizePathForPrefixMatch(oldBasePath);
+                string normalizedNew = NormalizePathForPrefixMatch(newBasePath);
+                bool hasChanges = false;
+
+                foreach (var pack in modpacks)
+                {
+                    if (TryReplacePathPrefix(pack.Path, normalizedOld, normalizedNew, out string updatedPath))
+                    {
+                        pack.Path = updatedPath;
+                        hasChanges = true;
+                    }
+                    if (TryReplacePathPrefix(pack.PathJson, normalizedOld, normalizedNew, out string updatedPathJson))
+                    {
+                        pack.PathJson = updatedPathJson;
+                        hasChanges = true;
+                    }
+                    if (!string.IsNullOrEmpty(pack.UrlImage) &&
+                        !pack.UrlImage.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                        TryReplacePathPrefix(pack.UrlImage, normalizedOld, normalizedNew, out string updatedUrlImage))
+                    {
+                        pack.UrlImage = updatedUrlImage;
+                        hasChanges = true;
+                    }
+                }
+
+                if (hasChanges)
+                {
+                    WriteModpacksJsonAtomicUnsafe(jsonPath, modpacks);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to remap modpack paths: {ex.Message}");
+            }
+            finally
+            {
+                _modpacksJsonSemaphore.Release();
+            }
+        }
+
+        private static string NormalizePathForPrefixMatch(string path)
+        {
+            return path
+                .Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar)
+                .TrimEnd(Path.DirectorySeparatorChar);
+        }
+
+        private static bool TryReplacePathPrefix(string? originalPath, string normalizedOld, string normalizedNew, out string updatedPath)
+        {
+            updatedPath = originalPath ?? string.Empty;
+            if (string.IsNullOrEmpty(originalPath)) return false;
+
+            string normalized = originalPath.Replace(Path.AltDirectorySeparatorChar, Path.DirectorySeparatorChar);
+            if (!normalized.StartsWith(normalizedOld, StringComparison.OrdinalIgnoreCase)) return false;
+
+            if (normalized.Length > normalizedOld.Length && normalized[normalizedOld.Length] != Path.DirectorySeparatorChar)
+            {
+                return false;
+            }
+
+            updatedPath = normalizedNew + normalized.Substring(normalizedOld.Length);
+            return !string.Equals(updatedPath, originalPath, StringComparison.Ordinal);
+        }
+
+        private static string ResolveExistingModpacksJsonPath()
+        {
+            string jsonPath = ModpackPaths.InstalledModpacksJson;
+            if (File.Exists(jsonPath)) return jsonPath;
+
+            string legacyPath = Path.Combine(AppContext.BaseDirectory, "Data", "installed_modpacks.json");
+            return File.Exists(legacyPath) ? legacyPath : jsonPath;
+        }
+
+        private static string? GetEffectiveLauncherPath()
+        {
+            string? path = SettingsManager.Default?.PathLacunher;
+            return string.IsNullOrWhiteSpace(path) ? null : path;
+        }
+
+        private static void WriteModpacksJsonAtomicUnsafe(string jsonPath, List<InstalledModpack> modpacks)
+        {
+            string newJson = JsonConvert.SerializeObject(modpacks, Formatting.Indented);
+            AtomicFileWriter.WriteAllTextAtomic(jsonPath, newJson);
+        }
+
+        private static void TryBackupCorruptModpacksJson(string jsonPath)
+        {
+            try
+            {
+                string backupPath = jsonPath + ".corrupt.bak";
+                File.Copy(jsonPath, backupPath, overwrite: true);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to backup corrupt modpacks config: {ex.Message}");
+            }
+        }
+
+        private static List<InstalledModpack> ReadModpacksFromJsonUnsafe(string jsonPath, out bool wasCorrupt)
+        {
+            wasCorrupt = false;
+            var result = new List<InstalledModpack>();
+            if (!File.Exists(jsonPath)) return result;
+
+            string json;
+            try
+            {
+                json = File.ReadAllText(jsonPath, Encoding.UTF8);
+            }
+            catch (Exception ex)
+            {
+                wasCorrupt = true;
+                Debug.WriteLine($"[CL Launcher] Failed to read installed_modpacks.json: {ex.Message}");
+                return result;
+            }
+
+            if (string.IsNullOrWhiteSpace(json)) return result;
+
+            JToken root;
+            try
+            {
+                root = JToken.Parse(json);
+            }
+            catch (Exception ex)
+            {
+                wasCorrupt = true;
+                Debug.WriteLine($"[CL Launcher] Corrupt installed_modpacks.json: {ex.Message}");
+                return result;
+            }
+
+            if (root is not JArray array)
+            {
+                wasCorrupt = true;
+                Debug.WriteLine("[CL Launcher] installed_modpacks.json root is not a JSON array.");
+                return result;
+            }
+
+            string? launcherRoot = GetEffectiveLauncherPath();
+            for (int i = 0; i < array.Count; i++)
+            {
+                try
+                {
+                    if (array[i] is not JObject obj)
+                    {
+                        Debug.WriteLine($"[CL Launcher] Skipping non-object modpack entry at index {i}.");
+                        continue;
+                    }
+
+                    InstalledModpack? pack = ParseModpackObject(obj, launcherRoot);
+                    if (pack != null)
+                    {
+                        result.Add(pack);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[CL Launcher] Skipping malformed modpack entry at index {i}: {ex.Message}");
+                }
+            }
+
+            return result;
+        }
+
+        private static InstalledModpack? ParseModpackObject(JObject obj, string? launcherRoot)
+        {
+            string name = ReadString(obj, "Name", string.Empty).Trim();
+            string path = ReadString(obj, "Path", string.Empty).Trim();
+
+            if (string.IsNullOrWhiteSpace(name) && !string.IsNullOrWhiteSpace(path))
+            {
+                name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            }
+
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                Debug.WriteLine("[CL Launcher] Skipping modpack entry with empty Name and Path.");
+                return null;
+            }
+
+            var pack = new InstalledModpack
+            {
+                Name = name,
+                TypeSite = ReadString(obj, "TypeSite", "Custom"),
+                MinecraftVersion = ReadString(obj, "MinecraftVersion", string.Empty),
+                LoaderVersion = ReadString(obj, "LoaderVersion", string.Empty),
+                LoaderType = ReadString(obj, "LoaderType", "Vanilla"),
+                Path = path,
+                PathJson = ReadString(obj, "PathJson", string.Empty),
+                UrlImage = ReadString(obj, "UrlImage", string.Empty),
+                IsConsoleLogOpened = ReadBool(obj, "IsConsoleLogOpened", false),
+                OPack = ReadInt(obj, "OPack", 4096, minValue: 512),
+                Wdith = ReadInt(obj, "Wdith", 800, minValue: 320),
+                Height = ReadInt(obj, "Height", 600, minValue: 240),
+                EnterInServer = ReadBool(obj, "EnterInServer", false),
+                ServerIP = ReadString(obj, "ServerIP", "IP Сервера"),
+                JavaPath = ReadString(obj, "JavaPath", string.Empty)
+            };
+
+            NormalizeSingleModpack(pack, launcherRoot);
+            return pack;
+        }
+
+        private static string ReadString(JObject obj, string propertyName, string defaultValue)
+        {
+            JToken? token = obj.GetValue(propertyName, StringComparison.OrdinalIgnoreCase);
+            if (token == null || token.Type == JTokenType.Null) return defaultValue;
+
+            return token.Type == JTokenType.String ? (token.Value<string>() ?? defaultValue) : token.ToString();
+        }
+
+        private static bool ReadBool(JObject obj, string propertyName, bool defaultValue)
+        {
+            JToken? token = obj.GetValue(propertyName, StringComparison.OrdinalIgnoreCase);
+            if (token == null || token.Type == JTokenType.Null) return defaultValue;
+
+            if (token.Type == JTokenType.Boolean) return token.Value<bool>();
+            return bool.TryParse(token.ToString(), out bool parsed) ? parsed : defaultValue;
+        }
+
+        private static int ReadInt(JObject obj, string propertyName, int defaultValue, int minValue)
+        {
+            JToken? token = obj.GetValue(propertyName, StringComparison.OrdinalIgnoreCase);
+            if (token == null || token.Type == JTokenType.Null) return defaultValue;
+
+            if (token.Type == JTokenType.Integer)
+            {
+                int v = token.Value<int>();
+                return v >= minValue ? v : defaultValue;
+            }
+
+            if (int.TryParse(token.ToString(), out int parsed) && parsed >= minValue)
+            {
+                return parsed;
+            }
+
+            return defaultValue;
+        }
+
+        private static void NormalizeSingleModpack(InstalledModpack pack, string? launcherRoot)
+        {
+            pack.Name = (pack.Name ?? string.Empty).Trim();
+            pack.TypeSite = string.IsNullOrWhiteSpace(pack.TypeSite) ? "Custom" : pack.TypeSite.Trim();
+            pack.MinecraftVersion ??= string.Empty;
+            pack.LoaderVersion ??= string.Empty;
+            pack.LoaderType = string.IsNullOrWhiteSpace(pack.LoaderType) ? "Vanilla" : pack.LoaderType.Trim();
+            bool isProviderArchive = pack.TypeSite is "Modrinth" or "CurseForge";
+            if (BabricService.IsLoader(pack.LoaderType) ||
+                (isProviderArchive && BabricService.SupportsMinecraft(pack.MinecraftVersion) &&
+                 (string.Equals(pack.LoaderType, "Fabric", StringComparison.OrdinalIgnoreCase) ||
+                  string.Equals(pack.LoaderType, "fabric-loader", StringComparison.OrdinalIgnoreCase))))
+            {
+                pack.LoaderType = BabricService.Name;
+            }
+            pack.Path ??= string.Empty;
+            pack.PathJson ??= string.Empty;
+            pack.UrlImage ??= string.Empty;
+            pack.ServerIP ??= "IP Сервера";
+            pack.JavaPath ??= string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(launcherRoot))
+            {
+                if (!string.IsNullOrWhiteSpace(pack.Path) && !Path.IsPathRooted(pack.Path))
+                {
+                    pack.Path = Path.GetFullPath(Path.Combine(launcherRoot, pack.Path));
+                }
+
+                if ((string.IsNullOrWhiteSpace(pack.Path) || !Directory.Exists(pack.Path)) && !string.IsNullOrWhiteSpace(pack.Name))
+                {
+                    string defaultDir = Path.Combine(launcherRoot, "CLModpack", pack.Name);
+                    if (Directory.Exists(defaultDir))
+                    {
+                        pack.Path = defaultDir;
+                    }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(pack.Path) && Directory.Exists(pack.Path))
+            {
+                if (!string.IsNullOrWhiteSpace(pack.PathJson) && !Path.IsPathRooted(pack.PathJson))
+                {
+                    pack.PathJson = Path.GetFullPath(Path.Combine(pack.Path, pack.PathJson));
+                }
+
+                if (string.IsNullOrWhiteSpace(pack.PathJson) || !File.Exists(pack.PathJson))
+                {
+                    string? discoveredManifest = FindManifestInModpackFolder(pack.Path);
+                    if (!string.IsNullOrEmpty(discoveredManifest))
+                    {
+                        pack.PathJson = discoveredManifest;
+                    }
+                }
+            }
+        }
+
+        private static string? FindManifestInModpackFolder(string folderPath)
+        {
+            string[] candidates =
+            {
+                Path.Combine(folderPath, "modpack.json"),
+                Path.Combine(folderPath, "modrinth.index.json"),
+                Path.Combine(folderPath, "manifest.json")
+            };
+
+            foreach (string candidate in candidates)
+            {
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            return null;
+        }
+
+        private static void MergeOrphanedDiskModpacks(List<InstalledModpack> packs)
+        {
+            string? launcherRoot = GetEffectiveLauncherPath();
+            if (string.IsNullOrWhiteSpace(launcherRoot)) return;
+
+            string modpacksRoot = Path.Combine(launcherRoot, "CLModpack");
+            if (!Directory.Exists(modpacksRoot)) return;
+
+            var existingNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var existingPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var p in packs)
+            {
+                if (!string.IsNullOrWhiteSpace(p.Name)) existingNames.Add(p.Name);
+                string? normalizedPath = TryNormalizeDirectoryPath(p.Path);
+                if (!string.IsNullOrWhiteSpace(normalizedPath)) existingPaths.Add(normalizedPath);
+            }
+
+            IEnumerable<string> directories;
+            try
+            {
+                directories = Directory.EnumerateDirectories(modpacksRoot);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[CL Launcher] Failed to enumerate CLModpack folder: {ex.Message}");
+                return;
+            }
+
+            foreach (string dir in directories)
+            {
+                try
+                {
+                    string folderName = Path.GetFileName(dir);
+                    if (string.IsNullOrWhiteSpace(folderName) ||
+                        folderName.StartsWith(".", StringComparison.Ordinal) ||
+                        folderName.EndsWith("_temp", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    string? normalizedDir = TryNormalizeDirectoryPath(dir);
+                    if (existingNames.Contains(folderName) ||
+                        (!string.IsNullOrWhiteSpace(normalizedDir) && existingPaths.Contains(normalizedDir)))
+                    {
+                        continue;
+                    }
+
+                    InstalledModpack? recovered = TryBuildModpackFromDiskFolder(dir, folderName);
+                    if (recovered != null)
+                    {
+                        NormalizeSingleModpack(recovered, launcherRoot);
+                        packs.Add(recovered);
+                        existingNames.Add(recovered.Name);
+                        if (!string.IsNullOrWhiteSpace(normalizedDir)) existingPaths.Add(normalizedDir);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[CL Launcher] Skipping orphaned modpack folder '{dir}': {ex.Message}");
+                }
+            }
+        }
+
+        private static InstalledModpack? TryBuildModpackFromDiskFolder(string folderPath, string folderName)
+        {
+            string customJson = Path.Combine(folderPath, "modpack.json");
+            if (File.Exists(customJson))
+            {
+                try
+                {
+                    var obj = JObject.Parse(File.ReadAllText(customJson, Encoding.UTF8));
+                    string name = ReadString(obj, "Name", folderName).Trim();
+                    return new InstalledModpack
+                    {
+                        Name = string.IsNullOrWhiteSpace(name) ? folderName : name,
+                        TypeSite = "Custom",
+                        MinecraftVersion = ReadString(obj, "Minecraft", string.Empty),
+                        LoaderType = ReadString(obj, "Loader", "Vanilla"),
+                        LoaderVersion = ReadString(obj, "LoaderVersion", string.Empty),
+                        Path = folderPath,
+                        PathJson = customJson,
+                        UrlImage = FindIconInFolderStatic(folderPath)
+                    };
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[CL Launcher] Corrupt modpack.json in '{folderPath}', using defaults: {ex.Message}");
+                    return new InstalledModpack
+                    {
+                        Name = folderName,
+                        TypeSite = "Custom",
+                        MinecraftVersion = string.Empty,
+                        LoaderType = "Vanilla",
+                        LoaderVersion = string.Empty,
+                        Path = folderPath,
+                        PathJson = customJson,
+                        UrlImage = FindIconInFolderStatic(folderPath)
+                    };
+                }
+            }
+
+            string modrinthJson = Path.Combine(folderPath, "modrinth.index.json");
+            if (File.Exists(modrinthJson))
+            {
+                try
+                {
+                    var obj = JObject.Parse(File.ReadAllText(modrinthJson, Encoding.UTF8));
+                    string name = ReadString(obj, "name", folderName).Trim();
+                    var deps = obj["dependencies"] as JObject;
+                    string mcVersion = deps?["minecraft"]?.ToString() ?? string.Empty;
+                    var (loader, loaderVersion) = ReadModrinthLoader(deps, mcVersion);
+                    return new InstalledModpack
+                    {
+                        Name = string.IsNullOrWhiteSpace(name) ? folderName : name,
+                        TypeSite = "Modrinth",
+                        MinecraftVersion = mcVersion,
+                        LoaderType = string.IsNullOrWhiteSpace(loader) ? "Vanilla" : loader,
+                        LoaderVersion = loaderVersion ?? string.Empty,
+                        Path = folderPath,
+                        PathJson = modrinthJson,
+                        UrlImage = FindIconInFolderStatic(folderPath)
+                    };
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[CL Launcher] Corrupt modrinth.index.json in '{folderPath}': {ex.Message}");
+                }
+            }
+
+            string cfJson = Path.Combine(folderPath, "manifest.json");
+            if (File.Exists(cfJson))
+            {
+                try
+                {
+                    var obj = JObject.Parse(File.ReadAllText(cfJson, Encoding.UTF8));
+                    string name = ReadString(obj, "name", folderName).Trim();
+                    var mcObj = obj["minecraft"] as JObject;
+                    string mcVersion = mcObj?["version"]?.ToString() ?? string.Empty;
+                    var (loader, loaderVersion) = ReadCurseForgeLoader(mcObj?["modLoaders"] as JArray, mcVersion);
+                    return new InstalledModpack
+                    {
+                        Name = string.IsNullOrWhiteSpace(name) ? folderName : name,
+                        TypeSite = "CurseForge",
+                        MinecraftVersion = mcVersion,
+                        LoaderType = string.IsNullOrWhiteSpace(loader) ? "Vanilla" : loader,
+                        LoaderVersion = loaderVersion ?? string.Empty,
+                        Path = folderPath,
+                        PathJson = cfJson,
+                        UrlImage = FindIconInFolderStatic(folderPath)
+                    };
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[CL Launcher] Corrupt manifest.json in '{folderPath}': {ex.Message}");
+                }
+            }
+
+            bool hasGameSubfolder = OrphanGameSubfolders.Any(sub => Directory.Exists(Path.Combine(folderPath, sub)));
+            if (!hasGameSubfolder) return null;
+
+            return new InstalledModpack
+            {
+                Name = folderName,
+                TypeSite = "Custom",
+                MinecraftVersion = string.Empty,
+                LoaderType = "Vanilla",
+                LoaderVersion = string.Empty,
+                Path = folderPath,
+                PathJson = string.Empty,
+                UrlImage = FindIconInFolderStatic(folderPath)
+            };
+        }
+
+        private static readonly string[] OrphanGameSubfolders =
+        {
+            "mods", "overrides", "saves", "resourcepacks", "shaderpacks", "config"
+        };
+
+        private static string FindIconInFolderStatic(string rootFolder)
+        {
+            string[] commonNames = { "icon.png", "icon.jpg", "icon.jpeg", "icon.webp", "logo.png", "pack.png" };
+            foreach (string name in commonNames)
+            {
+                string fullPath = Path.Combine(rootFolder, name);
+                if (File.Exists(fullPath)) return fullPath;
+            }
+            return string.Empty;
+        }
+
+        private static List<InstalledModpack> NormalizeAndDeduplicateModpacks(List<InstalledModpack> packs)
+        {
+            var result = new List<InstalledModpack>(packs.Count);
+            var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string? launcherRoot = GetEffectiveLauncherPath();
+
+            foreach (var pack in packs)
+            {
+                if (pack == null) continue;
+                NormalizeSingleModpack(pack, launcherRoot);
+                if (string.IsNullOrWhiteSpace(pack.Name)) continue;
+
+                string? normalizedPath = TryNormalizeDirectoryPath(pack.Path);
+                if (!seenNames.Add(pack.Name)) continue;
+                if (!string.IsNullOrWhiteSpace(normalizedPath) && !seenPaths.Add(normalizedPath)) continue;
+
+                result.Add(pack);
+            }
+
+            return result;
+        }
+
+        private static string? TryNormalizeDirectoryPath(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            try
+            {
+                return Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            }
+            catch
+            {
+                return path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             }
         }
         public void DeleteModpackFolder(InstalledModpack value)
@@ -1278,36 +2024,7 @@ namespace CL.Core.Services
 
         public void AddModpack(InstalledModpack modpack)
         {
-            lock (_modpacksJsonLock)
-            {
-                string jsonPath = ModpackPaths.InstalledModpacksJson;
-
-                List<InstalledModpack> modpacks = new();
-
-                if (File.Exists(jsonPath))
-                {
-                    try
-                    {
-                        string existingJson = File.ReadAllText(jsonPath);
-                        modpacks = JsonConvert.DeserializeObject<List<InstalledModpack>>(existingJson) ?? new();
-                    }
-                    catch (Exception ex)
-                    {
-                        ServiceLocator.Current.GetService<IDialogService>().ShowMessage(
-                            string.Format(LocalizationManager.GetString("Modpacks.ConfigCorruptedDesc", "Ой! Файл конфігурації збірок пошкоджено.\n{0}"), ex.Message),
-                            LocalizationManager.GetString("Modpacks.ConfigCorruptedTitle", "Помилка"),
-                            MascotEmotion.Sad);
-                    }
-                }
-
-                if (!modpacks.Any(m => m.Name.Equals(modpack.Name, StringComparison.OrdinalIgnoreCase)))
-                {
-                    modpacks.Add(modpack);
-
-                    string newJson = JsonConvert.SerializeObject(modpacks, Formatting.Indented);
-                    AtomicFileWriter.WriteAllTextAtomic(jsonPath, newJson);
-                }
-            }
+            UpsertModpack(modpack, replaceExisting: false);
         }
         private string FindIconInFolder(string rootFolder)
         {

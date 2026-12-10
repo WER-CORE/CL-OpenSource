@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
 		<OutputType>WinExe</OutputType>
@@ -17,10 +17,10 @@
 		<AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
 		<DebugSymbols>false</DebugSymbols>
 		<DebugType>none</DebugType>
-		<Version>1.1.5</Version>
-		<AssemblyVersion>1.1.5.0</AssemblyVersion>
-		<FileVersion>1.1.5.0</FileVersion>
-		<InformationalVersion>1.1.5</InformationalVersion>
+		<Version>1.1.6</Version>
+		<AssemblyVersion>1.1.6.0</AssemblyVersion>
+		<FileVersion>1.1.6.0</FileVersion>
+		<InformationalVersion>1.1.6</InformationalVersion>
 		<UserSecretsId>CLegendary-Launcher-Secrets-5f3a9e2d</UserSecretsId>
 		<ApplicationIcon>Icon\IconCL(Common).ico</ApplicationIcon>
 		<ServerGarbageCollection>false</ServerGarbageCollection>
@@ -109,10 +109,10 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="Avalonia" Version="12.2.0" />
-		<PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
-		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
-		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.0" />
+		<PackageReference Include="Avalonia" Version="12.2.1" />
+		<PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+		<PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+		<PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 		<PackageReference Include="Deadpikle.AvaloniaProgressRing" Version="0.11.0" />
 		<PackageReference Include="FluentAvaloniaUI" Version="3.1.0" />

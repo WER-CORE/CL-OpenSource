@@ -306,6 +306,11 @@
 												<ic:SymbolIcon Symbol="Book" />
 											</MenuItem.Icon>
 										</MenuItem>
+										<MenuItem x:Name="Loc_MenuRoadmap" Header="Roadmap" Click="Roadmap_Click">
+											<MenuItem.Icon>
+												<ic:SymbolIcon Symbol="Map" />
+											</MenuItem.Icon>
+										</MenuItem>
 										<MenuItem x:Name="Loc_MenuStartTour" Header="Пройти тур" Click="StartTour_Click">
 											<MenuItem.Icon>
 												<ic:SymbolIcon Symbol="Lightbulb" />

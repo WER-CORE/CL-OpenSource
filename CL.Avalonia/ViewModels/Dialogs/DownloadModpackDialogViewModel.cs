@@ -912,24 +912,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
 
     private static void SaveInstalledModpackToJson(InstalledModpack newPack)
     {
-        Directory.CreateDirectory(ModpackPaths.DataDirectory);
-        string jsonSavePath = ModpackPaths.InstalledModpacksJson;
-        var modpacks = new List<InstalledModpack>();
-
-        if (File.Exists(jsonSavePath))
-        {
-            try
-            {
-                string existingJson = File.ReadAllText(jsonSavePath);
-                modpacks = JsonConvert.DeserializeObject<List<InstalledModpack>>(existingJson) ?? new List<InstalledModpack>();
-            }
-            catch { }
-        }
-
-        modpacks.RemoveAll(m => string.Equals(m.Name, newPack.Name, StringComparison.OrdinalIgnoreCase));
-        modpacks.Add(newPack);
-
-        File.WriteAllText(jsonSavePath, JsonConvert.SerializeObject(modpacks, Formatting.Indented));
+        ModpackService.UpsertModpack(newPack, replaceExisting: true);
     }
 
     public void Dispose()

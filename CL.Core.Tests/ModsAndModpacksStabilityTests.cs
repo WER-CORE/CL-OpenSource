@@ -313,4 +313,257 @@ public class ModsAndModpacksStabilityTests
         }
         Assert.Empty(Directory.GetFiles(scope.DataDir, "*.tmp"));
     }
+
+    [Fact]
+    public async Task ModpackService_LoadInstalledModpacks_AfterReinit_PreservesLegacyCyrillicAndOrphanedDiskPacks()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string cyrillicDir = Path.Combine(scope.LauncherDir, "CLModpack", "Моя Збірка 1.20");
+        string standardDir = Path.Combine(scope.LauncherDir, "CLModpack", "StandardPack");
+        string orphanDir = Path.Combine(scope.LauncherDir, "CLModpack", "Загублена Збірка");
+        string tempDir = Path.Combine(scope.LauncherDir, "CLModpack", "Extract_temp");
+        Directory.CreateDirectory(cyrillicDir);
+        Directory.CreateDirectory(standardDir);
+        Directory.CreateDirectory(orphanDir);
+        Directory.CreateDirectory(tempDir);
+
+        File.WriteAllText(
+            Path.Combine(orphanDir, "modpack.json"),
+            JsonConvert.SerializeObject(new
+            {
+                Name = "Загублена Збірка",
+                Minecraft = "1.20.4",
+                Loader = "Fabric",
+                LoaderVersion = "0.15.11"
+            }),
+            Encoding.UTF8);
+
+        string legacyJson = """
+            [
+              {
+                "Name": "Моя Збірка 1.20",
+                "MinecraftVersion": "1.20.1",
+                "OPack": null,
+                "Height": "invalid"
+              },
+              "corrupted-entry",
+              {
+                "Name": "StandardPack",
+                "TypeSite": "Modrinth",
+                "MinecraftVersion": "1.21.1",
+                "LoaderType": "Fabric",
+                "LoaderVersion": "0.16.0",
+                "Path": "CLModpack/StandardPack"
+              }
+            ]
+            """;
+        File.WriteAllText(scope.InstalledJsonPath, legacyJson, Encoding.UTF8);
+
+        var firstService = CreateModpackService();
+        var loadedFirst = firstService.LoadInstalledModpacks();
+
+        Assert.Equal(3, loadedFirst.Count);
+
+        var cyrillicPack = Assert.Single(loadedFirst, p => p.Name == "Моя Збірка 1.20");
+        Assert.Equal("Vanilla", cyrillicPack.LoaderType);
+        Assert.Equal("Custom", cyrillicPack.TypeSite);
+        Assert.Equal(4096, cyrillicPack.OPack);
+        Assert.Equal(600, cyrillicPack.Height);
+        Assert.Equal(cyrillicDir, cyrillicPack.Path);
+
+        var standardPack = Assert.Single(loadedFirst, p => p.Name == "StandardPack");
+        Assert.Equal(Path.GetFullPath(standardDir), Path.GetFullPath(standardPack.Path));
+
+        var orphanPack = Assert.Single(loadedFirst, p => p.Name == "Загублена Збірка");
+        Assert.Equal("Fabric", orphanPack.LoaderType);
+        Assert.Equal("1.20.4", orphanPack.MinecraftVersion);
+        Assert.Equal(orphanDir, orphanPack.Path);
+
+        Assert.DoesNotContain(loadedFirst, p => p.Name == "Extract_temp");
+
+        var updateTasks = new[]
+        {
+            Task.Run(() => ModpackService.UpdateModpackProperty("Моя Збірка 1.20", "OPack", 6144)),
+            Task.Run(() => ModpackService.UpsertModpack(new InstalledModpack
+            {
+                Name = "Нова Збірка",
+                TypeSite = "Custom",
+                MinecraftVersion = "1.21.4",
+                LoaderType = "NeoForge",
+                LoaderVersion = "21.4.1",
+                Path = Path.Combine(scope.LauncherDir, "CLModpack", "Нова Збірка")
+            }))
+        };
+        await Task.WhenAll(updateTasks);
+
+        var reinitializedService = CreateModpackService();
+        var reloaded = reinitializedService.LoadInstalledModpacks();
+
+        Assert.Equal(4, reloaded.Count);
+        Assert.Equal(6144, Assert.Single(reloaded, p => p.Name == "Моя Збірка 1.20").OPack);
+        Assert.Contains(reloaded, p => p.Name == "StandardPack");
+        Assert.Contains(reloaded, p => p.Name == "Загублена Збірка");
+        Assert.Contains(reloaded, p => p.Name == "Нова Збірка");
+        Assert.Empty(Directory.GetFiles(scope.DataDir, "*.tmp"));
+    }
+
+    [Fact]
+    public void ModpackService_UpdatePathAndCustomization_PersistsAllFieldsAcrossReload()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string initialDir = Path.Combine(scope.LauncherDir, "CLModpack", "CustomPack");
+        string customDir = Path.Combine(scope.RootDir, "MovedModpacks", "CustomPack");
+        string iconPath = Path.Combine(customDir, "icon.png");
+        string orphanDir = Path.Combine(scope.LauncherDir, "CLModpack", "DiskOnlyPack");
+        Directory.CreateDirectory(initialDir);
+        Directory.CreateDirectory(customDir);
+        Directory.CreateDirectory(orphanDir);
+        File.WriteAllBytes(iconPath, new byte[] { 137, 80, 78, 71 });
+        File.WriteAllText(
+            Path.Combine(orphanDir, "modpack.json"),
+            JsonConvert.SerializeObject(new
+            {
+                Name = "DiskOnlyPack",
+                Minecraft = "1.20.1",
+                Loader = "Fabric",
+                LoaderVersion = "0.15.11"
+            }),
+            Encoding.UTF8);
+
+        var service = CreateModpackService();
+        service.AddModpack(new InstalledModpack
+        {
+            Name = "CustomPack",
+            TypeSite = "Custom",
+            MinecraftVersion = "1.20.1",
+            LoaderType = "Fabric",
+            LoaderVersion = "0.15.0",
+            Path = initialDir,
+            PathJson = string.Empty,
+            UrlImage = string.Empty
+        });
+
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "Path", customDir));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "UrlImage", iconPath));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "OPack", 6144));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "Wdith", 1280));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "Height", 720));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "JavaPath", @"C:\Java\bin\javaw.exe"));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "IsConsoleLogOpened", true));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "EnterInServer", true));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomPack", "ServerIP", "play.example.org"));
+
+        Assert.True(ModpackService.UpdateModpackProperty("DiskOnlyPack", "OPack", 5120));
+        Assert.True(ModpackService.UpdateModpackProperty("DiskOnlyPack", "UrlImage", iconPath));
+
+        var reloaded = CreateModpackService().LoadInstalledModpacks();
+
+        var customPack = Assert.Single(reloaded, p => p.Name == "CustomPack");
+        Assert.Equal(customDir, customPack.Path);
+        Assert.Equal(iconPath, customPack.UrlImage);
+        Assert.Equal(6144, customPack.OPack);
+        Assert.Equal(1280, customPack.Wdith);
+        Assert.Equal(720, customPack.Height);
+        Assert.Equal(@"C:\Java\bin\javaw.exe", customPack.JavaPath);
+        Assert.True(customPack.IsConsoleLogOpened);
+        Assert.True(customPack.EnterInServer);
+        Assert.Equal("play.example.org", customPack.ServerIP);
+
+        var diskPack = Assert.Single(reloaded, p => p.Name == "DiskOnlyPack");
+        Assert.Equal(5120, diskPack.OPack);
+        Assert.Equal(iconPath, diskPack.UrlImage);
+
+        var jsonOnDisk = JsonConvert.DeserializeObject<List<InstalledModpack>>(File.ReadAllText(scope.InstalledJsonPath, Encoding.UTF8));
+        Assert.NotNull(jsonOnDisk);
+        Assert.Contains(jsonOnDisk!, p => p.Name == "DiskOnlyPack" && p.OPack == 5120 && p.UrlImage == iconPath);
+    }
+
+    [Fact]
+    public void ModpackService_SelectingJavaFromInstalledList_PersistsJavaPathAcrossReload()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string packDir = Path.Combine(scope.LauncherDir, "CLModpack", "JavaTestPack");
+        Directory.CreateDirectory(packDir);
+
+        string installedJdk21 = Path.Combine(scope.RootDir, "jdk-21", "bin", "java.exe");
+        string installedJdk17 = Path.Combine(scope.RootDir, "jdk-17", "bin", "java.exe");
+
+        var service = CreateModpackService();
+        service.AddModpack(new InstalledModpack
+        {
+            Name = "JavaTestPack",
+            TypeSite = "Custom",
+            MinecraftVersion = "1.21.1",
+            LoaderType = "Fabric",
+            LoaderVersion = "0.16.5",
+            Path = packDir,
+            PathJson = string.Empty,
+            UrlImage = string.Empty,
+            JavaPath = string.Empty
+        });
+
+        Assert.True(ModpackService.UpdateModpackProperty("JavaTestPack", nameof(InstalledModpack.JavaPath), installedJdk21));
+        var afterFirstSelect = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "JavaTestPack");
+        Assert.Equal(installedJdk21, afterFirstSelect.JavaPath);
+
+        Assert.True(ModpackService.UpdateModpackProperty("JavaTestPack", nameof(InstalledModpack.JavaPath), installedJdk17));
+        var afterSecondSelect = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "JavaTestPack");
+        Assert.Equal(installedJdk17, afterSecondSelect.JavaPath);
+
+        Assert.True(ModpackService.UpdateModpackProperty("JavaTestPack", nameof(InstalledModpack.JavaPath), string.Empty));
+        var afterClear = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "JavaTestPack");
+        Assert.Equal(string.Empty, afterClear.JavaPath);
+    }
+
+    [Fact]
+    public void ModpackService_SwitchingLoaderFromFabricToNeoForge_AndVanilla_ReplacesAndPersistsLoaderVersion()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string packDir = Path.Combine(scope.LauncherDir, "CLModpack", "LoaderSwitchPack");
+        Directory.CreateDirectory(packDir);
+
+        var service = CreateModpackService();
+        service.AddModpack(new InstalledModpack
+        {
+            Name = "LoaderSwitchPack",
+            TypeSite = "Custom",
+            MinecraftVersion = "1.21.1",
+            LoaderType = "Fabric",
+            LoaderVersion = "0.16.5",
+            Path = packDir,
+            PathJson = string.Empty,
+            UrlImage = string.Empty
+        });
+
+        var neoForgeVersions = new[] { "21.1.72", "21.1.71", "21.1.70" };
+        string resolvedNeoForge = ModpackService.ResolveLoaderVersionSelection(
+            "NeoForge",
+            neoForgeVersions,
+            preferredVersion: null,
+            preservePreferredIfMissing: false);
+        Assert.Equal("21.1.72", resolvedNeoForge);
+
+        Assert.True(ModpackService.UpdateModpackLoader("LoaderSwitchPack", "NeoForge", resolvedNeoForge));
+
+        var afterNeoForge = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "LoaderSwitchPack");
+        Assert.Equal("NeoForge", afterNeoForge.LoaderType);
+        Assert.Equal("21.1.72", afterNeoForge.LoaderVersion);
+
+        string resolvedVanilla = ModpackService.ResolveLoaderVersionSelection(
+            "Vanilla",
+            neoForgeVersions,
+            preferredVersion: "21.1.72",
+            preservePreferredIfMissing: false);
+        Assert.Equal(string.Empty, resolvedVanilla);
+
+        Assert.True(ModpackService.UpdateModpackLoader("LoaderSwitchPack", "Vanilla", resolvedVanilla));
+
+        var afterVanilla = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "LoaderSwitchPack");
+        Assert.Equal("Vanilla", afterVanilla.LoaderType);
+        Assert.Equal(string.Empty, afterVanilla.LoaderVersion);
+    }
 }
