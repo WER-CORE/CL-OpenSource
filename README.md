@@ -98,7 +98,7 @@ flatpak update io.github.wer_core.cl-opensource
 
 ## Збірка з вихідного коду
 
-**Вимоги:** Git, **.NET SDK 10.0**, IDE на вибір: Visual Studio, JetBrains Rider або інший редактор з підтримкою .NET.
+**Вимоги.** Git і **.NET SDK 10.0**. Налаштування середовища, запуск і тестування описано в [посібнику з розробки](DEVELOPMENT.md).
 
 ```bash
 git clone https://github.com/WER-CORE/CL-OpenSource.git
