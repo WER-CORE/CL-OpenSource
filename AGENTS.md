@@ -20,7 +20,7 @@ Use the .NET 10 SDK. Install the .NET 8 runtime to test the .NET 8 target with i
 
 ## Coding Style & Naming
 
-Match neighboring code. Use four-space indentation in C#, PascalCase for types and methods, and camelCase for locals and parameters. Choose descriptive English names and use your IDE’s formatter on edited code.
+Match neighboring code. Use four-space indentation in C#, PascalCase for types and methods, and camelCase for locals and parameters. Choose descriptive English names and format edited code. See [DEVELOPMENT.md](DEVELOPMENT.md) for local setup and formatting commands.
 
 ## Testing Guidelines
 
