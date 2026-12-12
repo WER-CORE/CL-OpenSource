@@ -16,17 +16,17 @@ namespace CL.Core.Tests
         private sealed class NoOpDialogService : IDialogService
         {
             public int ShowMessageCalls { get; private set; }
-            public void ShowMessage(string message, string title = null!, MascotEmotion emotion = MascotEmotion.Normal) => ShowMessageCalls++;
-            public Task ShowMessageAsync(string message, string title = null!, MascotEmotion emotion = MascotEmotion.Normal)
+            public void ShowMessage(string message, string? title = null, MascotEmotion emotion = MascotEmotion.Normal) => ShowMessageCalls++;
+            public Task ShowMessageAsync(string message, string? title = null, MascotEmotion emotion = MascotEmotion.Normal)
             {
                 ShowMessageCalls++;
                 return Task.CompletedTask;
             }
-            public bool AskQuestion(string message, string title = null!, MascotEmotion emotion = MascotEmotion.Normal) => false;
-            public Task<bool> AskQuestionAsync(string message, string title = null!, MascotEmotion emotion = MascotEmotion.Normal) => Task.FromResult(false);
-            public Task<string> OpenFileDialogAsync(string title, string filter) => Task.FromResult(string.Empty);
-            public Task<string> OpenFolderDialogAsync(string title) => Task.FromResult(string.Empty);
-            public Task<string> SaveFileDialogAsync(string title, string defaultFileName, string extension) => Task.FromResult(string.Empty);
+            public bool AskQuestion(string message, string? title = null, MascotEmotion emotion = MascotEmotion.Normal) => false;
+            public Task<bool> AskQuestionAsync(string message, string? title = null, MascotEmotion emotion = MascotEmotion.Normal) => Task.FromResult(false);
+            public Task<string?> OpenFileDialogAsync(string title, string filter) => Task.FromResult<string?>(string.Empty);
+            public Task<string?> OpenFolderDialogAsync(string title) => Task.FromResult<string?>(string.Empty);
+            public Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension) => Task.FromResult<string?>(string.Empty);
         }
 
         private static string CreateTempDir()

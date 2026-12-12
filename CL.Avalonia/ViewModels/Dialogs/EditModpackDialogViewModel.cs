@@ -304,11 +304,15 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     private async Task DownloadModAsync()
     {
         AvaloniaSoundService.Click();
-        var app = (App)global::Avalonia.Application.Current!;
-        var desktop = (global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)app.ApplicationLifetime!;
+        if (global::Avalonia.Application.Current is not App app ||
+            app.ApplicationLifetime is not global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop ||
+            app.ServiceProvider == null)
+        {
+            return;
+        }
 
         var dialog = new Views.Dialogs.DownloadEditPackDialog();
-        var vm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadEditPackViewModel>(app.ServiceProvider!);
+        var vm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadEditPackViewModel>(app.ServiceProvider);
 
         vm.Initialize(_modpack, (byte)SelectedTabIndex);
         vm.CloseAction = () => dialog.Close();
@@ -556,13 +560,13 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         if (!IsVanilla) _ = LoadLoaderVersionsAsync(preferredVersion: null, suppressSave: false, preserveCurrentIfMissing: false);
     }
 
-    partial void OnLoaderTypeChanged(string? oldValue, string value)
+    partial void OnLoaderTypeChanged(string? oldValue, string newValue)
     {
-        if (_isInitializing || string.IsNullOrWhiteSpace(value)) return;
+        if (_isInitializing || string.IsNullOrWhiteSpace(newValue)) return;
 
         CheckIsVanilla();
 
-        bool involvesBabric = BabricService.IsLoader(oldValue) || BabricService.IsLoader(value);
+        bool involvesBabric = BabricService.IsLoader(oldValue) || BabricService.IsLoader(newValue);
         string previousMcVersion = MinecraftVersion;
         if (involvesBabric)
         {
@@ -582,7 +586,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             }
         }
 
-        string initialLoaderVersion = BabricService.IsLoader(value) ? "Auto" : string.Empty;
+        string initialLoaderVersion = BabricService.IsLoader(newValue) ? "Auto" : string.Empty;
         _isUpdatingLoaderVersions = true;
         try
         {
@@ -594,7 +598,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             _isUpdatingLoaderVersions = false;
         }
 
-        SaveLoader(value, initialLoaderVersion);
+        SaveLoader(newValue, initialLoaderVersion);
 
         if (IsVanilla)
         {

@@ -147,7 +147,7 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
                     p,
                     pack => _ = PlayModpackAsync(pack),
                     pack => _ = DeleteModpackAsync(pack),
-                    pack => OpenModpackFolder(pack),
+                    pack => _ = OpenModpackFolder(pack),
                     pack => _ = EditModpackAsync(pack),
                     pack => _ = ExportModpackAsync(pack));
 
@@ -255,11 +255,11 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
-    private void OpenModpackFolder(InstalledModpack? pack)
+    private async Task OpenModpackFolder(InstalledModpack? pack)
     {
         if (pack != null && Directory.Exists(pack.Path))
         {
-            UrlOpener.Open(pack.Path);
+            await AppFileDialogService.Current.OpenFolderInExplorerAsync(null, pack.Path);
         }
     }
 

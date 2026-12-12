@@ -8,10 +8,10 @@ namespace CL.Core.Models
 {
     public class LanguageItem
     {
-        public string Code { get; set; }
-        public string Name { get; set; }
-        public string FlagUrl { get; set; }
-        public string DownloadUrl { get; set; }
+        public string Code { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string FlagUrl { get; set; } = string.Empty;
+        public string DownloadUrl { get; set; } = string.Empty;
         public int Progress { get; set; }
     }
 }

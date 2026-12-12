@@ -10,14 +10,14 @@ namespace CL.Core.Services
 {
     public class ModMetadata
     {
-        public string Name { get; set; }
-        public string Description { get; set; }
-        public byte[] IconBytes { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public byte[]? IconBytes { get; set; }
     }
 
     public static class ModMetadataReader
     {
-        public static async Task<ModMetadata> ReadMetadataAsync(string jarPath)
+        public static async Task<ModMetadata?> ReadMetadataAsync(string jarPath)
         {
             if (string.IsNullOrEmpty(jarPath) || !File.Exists(jarPath)) return null;
 
@@ -28,7 +28,7 @@ namespace CL.Core.Services
                     using (var archive = ZipFile.OpenRead(jarPath))
                     {
                         var metadata = new ModMetadata();
-                        string iconPath = null;
+                        string? iconPath = null;
 
                         var fabricEntry = archive.GetEntry("fabric.mod.json") ?? archive.GetEntry("quilt.mod.json");
                         if (fabricEntry != null)
@@ -39,8 +39,8 @@ namespace CL.Core.Services
                                 try
                                 {
                                     var jobj = JObject.Parse(json);
-                                    metadata.Name = jobj["name"]?.ToString();
-                                    metadata.Description = jobj["description"]?.ToString();
+                                    metadata.Name = jobj["name"]?.ToString() ?? string.Empty;
+                                    metadata.Description = jobj["description"]?.ToString() ?? string.Empty;
 
                                     var iconToken = jobj["icon"];
                                     if (iconToken != null)
@@ -59,9 +59,8 @@ namespace CL.Core.Services
                                 catch { }
                             }
                         }
-                        else if (archive.GetEntry("META-INF/mods.toml") != null)
+                        else if (archive.GetEntry("META-INF/mods.toml") is ZipArchiveEntry tomlEntry)
                         {
-                            var tomlEntry = archive.GetEntry("META-INF/mods.toml");
                             using (var reader = new StreamReader(tomlEntry.Open()))
                             {
                                 var toml = reader.ReadToEnd();
@@ -75,16 +74,15 @@ namespace CL.Core.Services
                                 if (logoMatch.Success) iconPath = logoMatch.Groups[1].Value;
                             }
                         }
-                        else if (archive.GetEntry("mcmod.info") != null)
+                        else if (archive.GetEntry("mcmod.info") is ZipArchiveEntry infoEntry)
                         {
-                            var infoEntry = archive.GetEntry("mcmod.info");
                             using (var reader = new StreamReader(infoEntry.Open()))
                             {
                                 var json = reader.ReadToEnd();
                                 try
                                 {
                                     JToken root = JToken.Parse(json);
-                                    JObject modObj = null;
+                                    JObject? modObj = null;
 
                                     if (root is JArray arr && arr.Count > 0)
                                     {
@@ -97,17 +95,16 @@ namespace CL.Core.Services
 
                                     if (modObj != null)
                                     {
-                                        metadata.Name = modObj["name"]?.ToString();
-                                        metadata.Description = modObj["description"]?.ToString();
+                                        metadata.Name = modObj["name"]?.ToString() ?? string.Empty;
+                                        metadata.Description = modObj["description"]?.ToString() ?? string.Empty;
                                         iconPath = modObj["logoFile"]?.ToString();
                                     }
                                 }
                                 catch { }
                             }
                         }
-                        else if (archive.GetEntry("pack.mcmeta") != null)
+                        else if (archive.GetEntry("pack.mcmeta") is ZipArchiveEntry packEntry)
                         {
-                            var packEntry = archive.GetEntry("pack.mcmeta");
                             using (var reader = new StreamReader(packEntry.Open()))
                             {
                                 var json = reader.ReadToEnd();
@@ -116,7 +113,7 @@ namespace CL.Core.Services
                                     var jobj = JObject.Parse(json);
                                     if (jobj["pack"] is JObject packObj)
                                     {
-                                        metadata.Description = packObj["description"]?.ToString();
+                                        metadata.Description = packObj["description"]?.ToString() ?? string.Empty;
                                     }
                                 }
                                 catch { }

@@ -76,7 +76,7 @@ namespace CL.Core.Services
 
         public static string GetString(string key, string fallback = "")
         {
-            return _localizedStrings.TryGetValue(key, out string value) ? value : fallback;
+            return _localizedStrings.TryGetValue(key, out string? value) ? value : fallback;
         }
 
         public static bool IsLanguageFileExists(string langCode)

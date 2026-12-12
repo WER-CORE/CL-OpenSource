@@ -26,14 +26,14 @@ namespace CL.Core.Services
 {
     public class InstalledModpack
     {
-        public string Name { get; set; }
-        public string TypeSite { get; set; }
-        public string MinecraftVersion { get; set; }
-        public string LoaderVersion { get; set; }
-        public string LoaderType { get; set; }
-        public string Path { get; set; }
-        public string PathJson { get; set; }
-        public string UrlImage { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string TypeSite { get; set; } = string.Empty;
+        public string MinecraftVersion { get; set; } = string.Empty;
+        public string LoaderVersion { get; set; } = string.Empty;
+        public string LoaderType { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+        public string PathJson { get; set; } = string.Empty;
+        public string UrlImage { get; set; } = string.Empty;
         public bool IsConsoleLogOpened { get; set; } = false;
         public int OPack { get; set; } = 4096;
         public int Wdith { get; set; } = 800;
@@ -59,7 +59,6 @@ namespace CL.Core.Services
         private readonly SemaphoreSlim _downloadSemaphore = new SemaphoreSlim(20);
         private readonly SemaphoreSlim _manualPromptLock = new SemaphoreSlim(1, 1);
         private static readonly SemaphoreSlim _modpacksJsonSemaphore = new SemaphoreSlim(1, 1);
-        private static ApiClient _cfApiClientInstance;
 
         public ModpackService(GameSessionManager gameSessionManager, GameLaunchService gameLaunchService, ModDownloadService modDownloadService)
         {
@@ -68,7 +67,7 @@ namespace CL.Core.Services
             _gameLaunchService = gameLaunchService;
             _modDownloadService = modDownloadService;
         }
-        private async Task<ApiClient> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
+        private async Task<ApiClient?> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
         public List<InstalledModpack> LoadInstalledModpacks()
         {
             _modpacksJsonSemaphore.Wait();
@@ -1009,7 +1008,6 @@ namespace CL.Core.Services
                 if (installedModpack == null) throw new Exception(LocalizationManager.GetString("Modpacks.MissingSettings", "Не вдалося знайти збережені налаштування збірки."));
 
                 var path = new MinecraftPath(finalModPath);
-                System.Net.ServicePointManager.DefaultConnectionLimit = 256;
 
                 int safeThreads = Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
 
@@ -1040,7 +1038,7 @@ namespace CL.Core.Services
                     if (!isOffline && versionDownloadWindow.IsLoaded)
                     {
                         int fileProgress = args.TotalTasks > 0 ? (int)((double)args.ProgressedTasks / args.TotalTasks * 100) : 0;
-                        versionDownloadWindow.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name);
+                        versionDownloadWindow.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name ?? string.Empty);
                         versionDownloadWindow.UpdateVersionProgress(fileProgress, version);
                     }
                 };
@@ -1107,10 +1105,11 @@ namespace CL.Core.Services
                 LoaderType loaderType;
                 string lowerLoader = loader.ToLower();
 
+                string? versionModArg = versionMod;
                 if (lowerLoader.Contains("vanilla") || lowerLoader.Contains("vanila"))
                 {
                     loaderType = LoaderType.Vanilla;
-                    versionMod = null;
+                    versionModArg = null;
                 }
                 else if (isBabricPack) loaderType = LoaderType.Babric;
                 else if (lowerLoader.Contains("quilt")) loaderType = LoaderType.Quilt;
@@ -1121,29 +1120,29 @@ namespace CL.Core.Services
                 else if (lowerLoader.Contains("liteloader")) loaderType = LoaderType.LiteLoader;
                 else
                 {
-                    if (Enum.TryParse(typeof(LoaderType), loader, true, out object result))
-                        loaderType = (LoaderType)result;
+                    if (Enum.TryParse(typeof(LoaderType), loader, true, out object? result) && result is LoaderType parsedLoader)
+                        loaderType = parsedLoader;
                     else
                         loaderType = LoaderType.Vanilla;
                 }
 
-                string versionName = null;
+                string? versionName = null;
                 if (isOffline)
                 {
                     if (loaderType == LoaderType.Babric)
                     {
-                        versionName = GameLaunchService.ResolveOfflineBabricVersion(version, versionMod, path)
+                        versionName = GameLaunchService.ResolveOfflineBabricVersion(version, versionModArg, path)
                             ?? throw new InvalidOperationException(LocalizationManager.GetString("GameLaunch.BabricOfflineMissing",
                                 "Спочатку завантажте цю версію Babric онлайн, щоб запускати її офлайн."));
                     }
-                    else if (string.IsNullOrWhiteSpace(versionMod) || versionMod.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
+                    else if (string.IsNullOrWhiteSpace(versionModArg) || versionModArg.Equals("Unknown", StringComparison.OrdinalIgnoreCase))
                     {
                         try
                         {
                             if (Directory.Exists(path.Versions))
                             {
                                 var localDirs = Directory.GetDirectories(path.Versions).Select(Path.GetFileName).Where(n => !string.IsNullOrEmpty(n));
-                                var matched = localDirs.FirstOrDefault(d => d.Contains(version, StringComparison.OrdinalIgnoreCase) && d.Contains(loader, StringComparison.OrdinalIgnoreCase));
+                                var matched = localDirs.FirstOrDefault(d => !string.IsNullOrEmpty(d) && d.Contains(version, StringComparison.OrdinalIgnoreCase) && d.Contains(loader, StringComparison.OrdinalIgnoreCase));
                                 if (!string.IsNullOrEmpty(matched)) versionName = matched;
                             }
                         }
@@ -1156,20 +1155,20 @@ namespace CL.Core.Services
                             versionName = version;
                         else
                         {
-                            versionName = GameLaunchService.ResolveLoaderVersionName(loaderType, version, versionMod);
+                            versionName = GameLaunchService.ResolveLoaderVersionName(loaderType, version, versionModArg);
                         }
                     }
                 }
                 else
                 {
-                    versionName = await _gameLaunchService.InstallVersionAsync(loaderType, version, versionMod, launcher, token);
+                    versionName = await _gameLaunchService.InstallVersionAsync(loaderType, version, versionModArg, launcher, token);
                 }
 
                 token.ThrowIfCancellationRequested();
 
                 if (loaderType == LoaderType.Babric)
                 {
-                    versionMod = BabricService.GetLoaderVersion(versionName);
+                    versionModArg = BabricService.GetLoaderVersion(versionName);
                     await BabricService.PrepareGameDirectoryAsync(path, finalModPath, mLaunch, token);
                 }
 
@@ -1366,7 +1365,7 @@ namespace CL.Core.Services
                             int projectId = modEntry.Value<int>("projectID");
                             int fileId = modEntry.Value<int>("fileID");
 
-                            CurseForge.APIClient.Models.Files.File data = null;
+                            CurseForge.APIClient.Models.Files.File? data = null;
                             if (allFiles.TryGetValue(fileId, out var batchedData) && batchedData != null)
                             {
                                 data = batchedData;
@@ -1489,10 +1488,10 @@ namespace CL.Core.Services
                         try
                         {
                             token.ThrowIfCancellationRequested();
-                            string relativePath = file["path"]?.ToString();
+                            string? relativePath = file["path"]?.ToString();
                             var urls = file["downloads"] as JArray;
-                            string downloadUrl = urls?[0]?.ToString();
-                            string expectedSha1 = file["hashes"]?["sha1"]?.ToString();
+                            string? downloadUrl = urls?[0]?.ToString();
+                            string? expectedSha1 = file["hashes"]?["sha1"]?.ToString();
 
                             if (!string.IsNullOrWhiteSpace(relativePath) && !string.IsNullOrWhiteSpace(downloadUrl))
                             {
@@ -1828,7 +1827,7 @@ namespace CL.Core.Services
                 Loaders = new List<string> { mod.Loader }
             };
         }
-        internal async Task<bool> DownloadFileWithProgress(string url, string savePath, ITaskProgressService progress, CancellationToken token, ConcurrentDownloadItem activeItem = null, HttpClient? httpClient = null)
+        internal async Task<bool> DownloadFileWithProgress(string url, string savePath, ITaskProgressService progress, CancellationToken token, ConcurrentDownloadItem? activeItem = null, HttpClient? httpClient = null)
         {
             string tempPath = savePath + ".tmp";
             var client = httpClient ?? WebHelper.Client;
@@ -2026,7 +2025,7 @@ namespace CL.Core.Services
         {
             UpsertModpack(modpack, replaceExisting: false);
         }
-        private string FindIconInFolder(string rootFolder)
+        private string? FindIconInFolder(string rootFolder)
         {
             string[] commonNames = {
         "icon.png", "icon.jpg", "icon.jpeg",
@@ -2221,8 +2220,8 @@ namespace CL.Core.Services
             string cursePath = Path.Combine(extractPath, "manifest.json");
             string customPath = Path.Combine(extractPath, "modpack.json");
 
-            string foundIconPath = null;
-            InstalledModpack newPack = null;
+            string? foundIconPath = null;
+            InstalledModpack? newPack = null;
 
             if (File.Exists(modrinthPath))
             {
@@ -2230,7 +2229,7 @@ namespace CL.Core.Services
                 {
                     string json = await File.ReadAllTextAsync(modrinthPath);
                     JObject index = JObject.Parse(json);
-                    string iconFileName = index["icon"]?.ToString();
+                    string? iconFileName = index["icon"]?.ToString();
 
                     if (!string.IsNullOrEmpty(iconFileName))
                     {
@@ -2253,7 +2252,7 @@ namespace CL.Core.Services
                 string json = await File.ReadAllTextAsync(modrinthPath);
                 JObject index = JObject.Parse(json);
 
-                string version = index["dependencies"]?["minecraft"]?.ToString();
+                string? version = index["dependencies"]?["minecraft"]?.ToString();
                 var (loader, loaderVer) = ReadModrinthLoader(index["dependencies"] as JObject, version);
 
                 newPack = new InstalledModpack
@@ -2273,7 +2272,7 @@ namespace CL.Core.Services
                 string json = await File.ReadAllTextAsync(cursePath);
                 JObject manifest = JObject.Parse(json);
 
-                string version = manifest["minecraft"]?["version"]?.ToString();
+                string? version = manifest["minecraft"]?["version"]?.ToString();
                 var (loader, loaderVer) = ReadCurseForgeLoader(manifest["minecraft"]?["modLoaders"] as JArray, version);
 
                 newPack = new InstalledModpack
@@ -2291,7 +2290,7 @@ namespace CL.Core.Services
             else if (File.Exists(customPath))
             {
                 string json = await File.ReadAllTextAsync(customPath);
-                CustomModpackManifest manifest = null;
+                CustomModpackManifest? manifest = null;
                 try
                 {
                     manifest = JsonConvert.DeserializeObject<CustomModpackManifest>(json);
@@ -2384,7 +2383,6 @@ namespace CL.Core.Services
             string? downloadUrl = null;
             string? fileName = null;
             string? iconUrl = null;
-            string site = "Modrinth";
 
             bool allowModrinth = string.IsNullOrEmpty(typeSite) || string.Equals(typeSite, "Modrinth", StringComparison.OrdinalIgnoreCase);
             bool allowCurseForge = string.IsNullOrEmpty(typeSite) || string.Equals(typeSite, "CurseForge", StringComparison.OrdinalIgnoreCase);
@@ -2439,7 +2437,6 @@ namespace CL.Core.Services
                                                 {
                                                     downloadUrl = file["url"]?.ToString();
                                                     fileName = fName;
-                                                    site = "Modrinth";
                                                     break;
                                                 }
                                             }
@@ -2463,7 +2460,6 @@ namespace CL.Core.Services
                                             {
                                                 downloadUrl = file["url"]?.ToString();
                                                 fileName = fName;
-                                                site = "Modrinth";
                                                 break;
                                             }
                                         }
@@ -2525,7 +2521,6 @@ namespace CL.Core.Services
                                     {
                                         downloadUrl = matchingFile.DownloadUrl;
                                         fileName = matchingFile.FileName;
-                                        site = "CurseForge";
                                     }
                                 }
                             }

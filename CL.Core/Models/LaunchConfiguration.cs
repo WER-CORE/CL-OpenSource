@@ -9,11 +9,11 @@ namespace CL.Core.Models
         public int MaximumRamMb { get; set; }
         public int ScreenWidth { get; set; }
         public int ScreenHeight { get; set; }
-        public MSession Session { get; set; }
+        public MSession Session { get; set; } = new();
         public AccountType AccountType { get; set; }
         public bool IsFullscreen { get; set; }
-        public string ServerIp { get; set; }
-        public string ServerName { get; set; }
+        public string ServerIp { get; set; } = string.Empty;
+        public string ServerName { get; set; } = string.Empty;
         public int ServerPort { get; set; }
         public bool JoinServer { get; set; }
         public bool AllowOfflineLan { get; set; } = true;

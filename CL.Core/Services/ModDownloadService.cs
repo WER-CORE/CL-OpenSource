@@ -20,36 +20,34 @@ namespace CL.Core.Services
 {
     public class ModSearchResult
     {
-        public string ModId { get; set; }
-        public string Slug { get; set; }
-        public string Title { get; set; }
-        public string Description { get; set; }
-        public string IconUrl { get; set; }
-        public string Author { get; set; }
-        public string Downloads { get; set; }
-        public string UpdatedDate { get; set; }
-        public string CreatedDate { get; set; }
-        public string Site { get; set; }
+        public string ModId { get; set; } = string.Empty;
+        public string Slug { get; set; } = string.Empty;
+        public string Title { get; set; } = string.Empty;
+        public string Description { get; set; } = string.Empty;
+        public string IconUrl { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+        public string Downloads { get; set; } = string.Empty;
+        public string UpdatedDate { get; set; } = string.Empty;
+        public string CreatedDate { get; set; } = string.Empty;
+        public string Site { get; set; } = string.Empty;
         public int CF_FileId { get; set; }
     }
     public class ModVersionInfo
     {
-        [JsonProperty("project_id")] public string ModId { get; set; }
-        [JsonProperty("id")] public string VersionId { get; set; }
-        [JsonProperty("version_number")] public string VersionName { get; set; }
-        public string FileName { get; set; }
-        public string DownloadUrl { get; set; }
-        public string Site { get; set; }
+        [JsonProperty("project_id")] public string ModId { get; set; } = string.Empty;
+        [JsonProperty("id")] public string VersionId { get; set; } = string.Empty;
+        [JsonProperty("version_number")] public string VersionName { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
+        public string DownloadUrl { get; set; } = string.Empty;
+        public string Site { get; set; } = string.Empty;
         [JsonProperty("game_versions")] public List<string> GameVersions { get; set; } = new List<string>();
         [JsonProperty("loaders")] public List<string> Loaders { get; set; } = new List<string>();
-        [JsonProperty("version_type")] public string VersionType { get; set; }
+        [JsonProperty("version_type")] public string VersionType { get; set; } = string.Empty;
     }
     public record DownloadProgressInfo(string FileName, int Percent, int FilesCompleted, int TotalFiles);
 
     public class ModDownloadService
     {
-        private static ApiClient _cfApiClientInstance;
-
         private static readonly SemaphoreSlim _downloadSemaphore = new SemaphoreSlim(3);
         private readonly JsonSerializerSettings _modrinthSettings;
 
@@ -76,7 +74,7 @@ namespace CL.Core.Services
             };
             return Path.Combine(pack.Path, folderName);
         }
-        private async Task<ApiClient> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
+        private async Task<ApiClient?> GetCfClientAsync() => await CurseForgeClientProvider.GetClientAsync();
         public async Task<List<ModSearchResult>> SearchModsAsync(string query, string site, string loader, int modType, int offset = 0, string? gameVersion = null)
         {
             if (BabricService.IsLoader(loader))
@@ -171,7 +169,7 @@ namespace CL.Core.Services
                     await _downloadSemaphore.WaitAsync(cts.Token);
                     try
                     {
-                        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsedUri))
+                        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? parsedUri))
                         {
                             System.Diagnostics.Debug.WriteLine($"[CL] Некоректний URL залежності: {url}");
                             return;
@@ -355,14 +353,14 @@ namespace CL.Core.Services
                 {
                     list.Add(new ModSearchResult
                     {
-                        ModId = mod["project_id"]?.ToString(),
-                        Slug = mod["slug"]?.ToString(),
-                        Title = mod["title"]?.ToString(),
-                        Description = mod["description"]?.ToString(),
-                        IconUrl = mod["icon_url"]?.ToString(),
-                        Author = mod["author"]?.ToString(),
-                        Downloads = mod["downloads"]?.ToString(),
-                        UpdatedDate = mod["date_modified"]?.ToString(),
+                        ModId = mod["project_id"]?.ToString() ?? string.Empty,
+                        Slug = mod["slug"]?.ToString() ?? string.Empty,
+                        Title = mod["title"]?.ToString() ?? string.Empty,
+                        Description = mod["description"]?.ToString() ?? string.Empty,
+                        IconUrl = mod["icon_url"]?.ToString() ?? string.Empty,
+                        Author = mod["author"]?.ToString() ?? string.Empty,
+                        Downloads = mod["downloads"]?.ToString() ?? string.Empty,
+                        UpdatedDate = mod["date_modified"]?.ToString() ?? string.Empty,
                         Site = "Modrinth"
                     });
                 }
@@ -458,7 +456,7 @@ namespace CL.Core.Services
             };
 
             var sortField = string.IsNullOrWhiteSpace(query) ? ModsSearchSortField.Popularity : ModsSearchSortField.Featured;
-            string cleanQuery = query?.Trim();
+            string? cleanQuery = query?.Trim();
 
             try
             {
@@ -484,8 +482,8 @@ namespace CL.Core.Services
                         Slug = mod.Slug,
                         Title = mod.Name,
                         Description = mod.Summary,
-                        IconUrl = mod.Logo?.Url,
-                        Author = mod.Authors?.FirstOrDefault()?.Name,
+                        IconUrl = mod.Logo?.Url ?? string.Empty,
+                        Author = mod.Authors?.FirstOrDefault()?.Name ?? string.Empty,
                         Downloads = mod.DownloadCount.ToString(),
                         UpdatedDate = mod.DateModified.ToString("g"),
                         Site = "CurseForge",
@@ -599,8 +597,8 @@ namespace CL.Core.Services
         {
             var urls = new List<string>();
             bool babric = BabricService.IsLoader(targetLoader);
-            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
-            string loader = babric ? "babric" : parentMod.Loaders.FirstOrDefault();
+            string? gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
+            string? loader = babric ? "babric" : parentMod.Loaders.FirstOrDefault();
 
             if (string.IsNullOrEmpty(loader) || string.IsNullOrEmpty(gameVersion)) return urls;
 
@@ -617,7 +615,7 @@ namespace CL.Core.Services
                     {
                         if (dep["dependency_type"]?.ToString() == "required")
                         {
-                            string depProjectId = dep["project_id"]?.ToString();
+                            string? depProjectId = dep["project_id"]?.ToString();
                             string? requiredVersion = babric ? dep["version_id"]?.ToString() : null;
                             if (!string.IsNullOrWhiteSpace(requiredVersion))
                             {
@@ -653,7 +651,7 @@ namespace CL.Core.Services
         {
             var urls = new List<string>();
             bool babric = BabricService.IsLoader(targetLoader);
-            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1."));
+            string? gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1."));
             if (string.IsNullOrEmpty(gameVersion)) return urls;
 
             try
@@ -668,7 +666,7 @@ namespace CL.Core.Services
                     {
                         if (dep.RelationType == FileRelationType.RequiredDependency)
                         {
-                            string loader = babric ? "Fabric" : parentMod.Loaders.FirstOrDefault();
+                            string? loader = babric ? "Fabric" : parentMod.Loaders.FirstOrDefault();
                             var depFiles = (!string.IsNullOrEmpty(loader))
                                 ? await cfApi.GetModFilesAsync(modId: dep.ModId, gameVersion: gameVersion, modLoaderType: (ModLoaderType)Enum.Parse(typeof(ModLoaderType), loader, true))
                                 : await cfApi.GetModFilesAsync(modId: dep.ModId, gameVersion: gameVersion);
@@ -710,7 +708,7 @@ namespace CL.Core.Services
         {
             var list = new List<ModInfo>();
             bool babric = BabricService.IsLoader(loader);
-            string gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
+            string? gameVersion = babric ? BabricService.MinecraftVersion : parentMod.GameVersions.FirstOrDefault();
             if (string.IsNullOrEmpty(loader) || string.IsNullOrEmpty(gameVersion)) return list;
 
             try
@@ -726,7 +724,7 @@ namespace CL.Core.Services
                     {
                         if (dep["dependency_type"]?.ToString() == "required")
                         {
-                            string depProjectId = dep["project_id"]?.ToString();
+                            string? depProjectId = dep["project_id"]?.ToString();
                             JObject? pinnedRelease = null;
                             string? requiredVersion = babric ? dep["version_id"]?.ToString() : null;
                             if (!string.IsNullOrWhiteSpace(requiredVersion))
@@ -740,8 +738,8 @@ namespace CL.Core.Services
                             string projectUrl = $"https://api.modrinth.com/v2/project/{depProjectId}";
                             var projResponse = await WebHelper.Client.GetStringAsync(projectUrl);
                             var projData = JObject.Parse(projResponse);
-                            string depName = projData["title"]?.ToString();
-                            string depIcon = projData["icon_url"]?.ToString();
+                            string depName = projData["title"]?.ToString() ?? string.Empty;
+                            string depIcon = projData["icon_url"]?.ToString() ?? string.Empty;
 
                             string verUrl = $"https://api.modrinth.com/v2/project/{depProjectId}/version?loaders=[%22{loader.ToLower()}%22]&game_versions=[%22{gameVersion}%22]";
                             JToken? bestVer = pinnedRelease;
@@ -761,10 +759,10 @@ namespace CL.Core.Services
                                     {
                                         Name = depName,
                                         ProjectId = depProjectId,
-                                        FileId = bestVer["id"]?.ToString(),
+                                        FileId = bestVer["id"]?.ToString() ?? string.Empty,
                                         Loader = loader,
                                         Version = gameVersion,
-                                        Url = fileObj["url"]?.ToString(),
+                                        Url = fileObj["url"]?.ToString() ?? string.Empty,
                                         LoaderType = loader,
                                         Type = typeStr,
                                         ImageURL = depIcon
@@ -781,7 +779,7 @@ namespace CL.Core.Services
         private async Task<List<ModInfo>> GetCurseForgeDependenciesInfo(ModVersionInfo parentMod, string loader, string typeStr)
         {
             var list = new List<ModInfo>();
-            string gameVersion = BabricService.IsLoader(loader)
+            string? gameVersion = BabricService.IsLoader(loader)
                 ? BabricService.MinecraftVersion
                 : parentMod.GameVersions.FirstOrDefault(v => v.StartsWith("1.") || v.StartsWith("b") || v.StartsWith("a") || v.StartsWith("rd-") || v.StartsWith("inf") || v.StartsWith("in-"))
                     ?? parentMod.GameVersions.FirstOrDefault();
@@ -806,8 +804,8 @@ namespace CL.Core.Services
                         if (modInfo?.Data == null) continue;
 
                         string depName = modInfo.Data.Name;
-                        string depIcon = modInfo.Data.Logo?.Url;
-                        CurseForge.APIClient.Models.Files.File latestFile = null;
+                        string depIcon = modInfo.Data.Logo?.Url ?? string.Empty;
+                        CurseForge.APIClient.Models.Files.File? latestFile = null;
 
                         var depFilesResponse = await cfApi.GetModFilesAsync(modId: dep.ModId, gameVersion: gameVersion, modLoaderType: cfLoaderType);
 
@@ -837,7 +835,7 @@ namespace CL.Core.Services
                                 FileId = latestFile.Id.ToString(),
                                 Loader = loader,
                                 Version = gameVersion,
-                                Url = latestFile.DownloadUrl,
+                                Url = latestFile.DownloadUrl ?? string.Empty,
                                 LoaderType = loader,
                                 Type = typeStr,
                                 ImageURL = depIcon
@@ -854,7 +852,7 @@ namespace CL.Core.Services
 
     public class ModrinthVersionConverter : JsonConverter<ModVersionInfo>
     {
-        public override ModVersionInfo ReadJson(JsonReader reader, Type objectType, ModVersionInfo existingValue, bool hasExistingValue, JsonSerializer serializer)
+        public override ModVersionInfo? ReadJson(JsonReader reader, Type objectType, ModVersionInfo? existingValue, bool hasExistingValue, JsonSerializer serializer)
         {
             if (reader.TokenType == JsonToken.Null) return null;
             JObject item = JObject.Load(reader);
@@ -864,13 +862,13 @@ namespace CL.Core.Services
             var files = item["files"] as JArray;
             if (files != null && files.Count > 0)
             {
-                string foundUrl = null;
-                string foundFileName = null;
+                string? foundUrl = null;
+                string? foundFileName = null;
                 foreach (JObject file in files)
                 {
-                    string url = file["url"]?.ToString();
+                    string? url = file["url"]?.ToString();
                     if (string.IsNullOrEmpty(url)) continue;
-                    string filename = file["filename"]?.ToString();
+                    string? filename = file["filename"]?.ToString();
                     bool isPrimary = file["primary"]?.Value<bool>() ?? false;
                     if (isPrimary)
                     {
@@ -881,13 +879,13 @@ namespace CL.Core.Services
                         foundUrl = url; foundFileName = filename;
                     }
                 }
-                versionInfo.DownloadUrl = foundUrl;
-                versionInfo.FileName = foundFileName;
+                versionInfo.DownloadUrl = foundUrl ?? string.Empty;
+                versionInfo.FileName = foundFileName ?? string.Empty;
             }
 
             if (string.IsNullOrEmpty(versionInfo.FileName) && !string.IsNullOrEmpty(versionInfo.DownloadUrl))
             {
-                if (Uri.TryCreate(versionInfo.DownloadUrl, UriKind.Absolute, out Uri uri))
+                if (Uri.TryCreate(versionInfo.DownloadUrl, UriKind.Absolute, out Uri? uri))
                 {
                     versionInfo.FileName = Path.GetFileName(uri.AbsolutePath);
                 }
@@ -896,6 +894,6 @@ namespace CL.Core.Services
             return versionInfo;
         }
         public override bool CanWrite => false;
-        public override void WriteJson(JsonWriter writer, ModVersionInfo value, JsonSerializer serializer) => throw new NotImplementedException();
+        public override void WriteJson(JsonWriter writer, ModVersionInfo? value, JsonSerializer serializer) => throw new NotImplementedException();
     }
 }

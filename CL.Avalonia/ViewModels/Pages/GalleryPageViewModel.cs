@@ -167,17 +167,14 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
-    public void OpenFolder()
+    public async Task OpenFolder()
     {
         string? path = SelectedSource?.FullScreenshotsPath;
         if (string.IsNullOrEmpty(path)) return;
 
         try
         {
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-
-            UrlOpener.Open(path);
+            await AppFileDialogService.Current.OpenFolderInExplorerAsync(null, path);
         }
         catch (Exception ex)
         {

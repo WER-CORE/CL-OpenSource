@@ -473,7 +473,7 @@ public partial class ModsPageViewModel : ObservableObject, ITrimmablePage
         string? targetGameVersion = IsCollectionMode ? SelectedModpack?.MinecraftVersion : SelectedGameVersion;
         var selectedVersionInfo = _currentModVersions.FirstOrDefault(v => v.VersionName == SelectedModFileVersion &&
             (!BabricService.IsLoader(targetLoader) ||
-             (v.GameVersions.Contains(targetGameVersion) && (SelectedCategory != 0 || ModDownloadService.IsBabricModVersion(v)))));
+             (!string.IsNullOrEmpty(targetGameVersion) && v.GameVersions.Contains(targetGameVersion) && (SelectedCategory != 0 || ModDownloadService.IsBabricModVersion(v)))));
         if (selectedVersionInfo == null) return false;
 
         string targetPath;

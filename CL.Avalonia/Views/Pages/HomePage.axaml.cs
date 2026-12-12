@@ -282,14 +282,11 @@ public partial class HomePage : UserControl
         return string.IsNullOrWhiteSpace(path) ? PlatformPaths.DefaultLauncherPath() : path;
     }
 
-    private static void OpenOrCreateFolder(string path)
+    private async void OpenOrCreateFolder(string path)
     {
         try
         {
-            if (!Directory.Exists(path))
-                Directory.CreateDirectory(path);
-
-            UrlOpener.Open(path);
+            await AppFileDialogService.Current.OpenFolderInExplorerAsync(TopLevel.GetTopLevel(this) as Window, path);
         }
         catch (Exception ex)
         {

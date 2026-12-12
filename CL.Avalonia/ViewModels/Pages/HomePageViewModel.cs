@@ -163,8 +163,8 @@ public partial class HomePageViewModel : ObservableObject
     private static void ResetUnsupportedHomeSelection()
     {
         SettingsManager.Default.LastSelectedType = 1;
-        SettingsManager.Default.LastSelectedVersion = null;
-        SettingsManager.Default.LastSelectedModVersion = null;
+        SettingsManager.Default.LastSelectedVersion = string.Empty;
+        SettingsManager.Default.LastSelectedModVersion = string.Empty;
         SettingsManager.Save();
     }
 
@@ -272,12 +272,12 @@ public partial class HomePageViewModel : ObservableObject
             MaximumRamMb = ram,
             ScreenWidth = width,
             ScreenHeight = height,
-            Session = _accountService?.CurrentSession ?? CurrentSession,
+            Session = _accountService?.CurrentSession ?? CurrentSession ?? new(),
             AccountType = _accountService?.CurrentProfile?.TypeAccount ?? CurrentAccountType,
             IsFullscreen = settings.FullScreen,
-            ServerIp = serverIp,
+            ServerIp = serverIp ?? string.Empty,
             ServerPort = serverPort,
-            ServerName = serverName
+            ServerName = serverName ?? string.Empty
         };
     }
 
@@ -296,7 +296,7 @@ public partial class HomePageViewModel : ObservableObject
         if (type == 1)
         {
             PlayButtonText = string.Format(template, SelectedVanillaVersion);
-            SettingsManager.Default.LastSelectedVersion = SelectedVanillaVersion;
+            SettingsManager.Default.LastSelectedVersion = SelectedVanillaVersion ?? string.Empty;
             SettingsManager.Default.LastSelectedType = 1;
             SettingsManager.Save();
         }
@@ -314,8 +314,8 @@ public partial class HomePageViewModel : ObservableObject
                 PlayButtonText = string.Format(template, modVer);
             }
 
-            SettingsManager.Default.LastSelectedVersion = mcVer;
-            SettingsManager.Default.LastSelectedModVersion = modVer;
+            SettingsManager.Default.LastSelectedVersion = mcVer ?? string.Empty;
+            SettingsManager.Default.LastSelectedModVersion = modVer ?? string.Empty;
             SettingsManager.Default.LastSelectedType = 5;
             SettingsManager.Save();
         }

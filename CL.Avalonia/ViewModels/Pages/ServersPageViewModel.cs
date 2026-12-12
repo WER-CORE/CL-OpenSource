@@ -426,13 +426,13 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
                 IsOffline = settings.OfflineModLauncher || !NetworkInterface.GetIsNetworkAvailable(),
                 Session = accountService.CurrentSession,
                 AccountType = accountService.CurrentProfile.TypeAccount,
-                ServerIp = ip,
+                ServerIp = ip ?? string.Empty,
                 ServerPort = port,
-                ServerName = serverName
+                ServerName = serverName ?? string.Empty
             });
 
             await launchService.LaunchGameAsync(useBabric ? LoaderType.Babric : LoaderType.Vanilla,
-                useBabric ? BabricService.MinecraftVersion : version, babricLoader, config);
+                useBabric ? BabricService.MinecraftVersion : (version ?? string.Empty), babricLoader, config);
         }
         catch (Exception ex)
         {
@@ -1064,7 +1064,7 @@ public partial class ServersPageViewModel : ObservableObject, ITrimmablePage
                 ScreenHeight = settings.height > 0 ? settings.height : 480,
                 IsFullscreen = settings.FullScreen,
                 IsOffline = settings.OfflineModLauncher || !NetworkInterface.GetIsNetworkAvailable(),
-                Session = guestSession,
+                Session = guestSession ?? new(),
                 AccountType = guestAccountType,
                 ServerIp = _guestPayload.HostAddress,
                 ServerPort = _guestPayload.Port,

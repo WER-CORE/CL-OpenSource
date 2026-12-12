@@ -18,18 +18,18 @@ namespace CL_CLegendary_Launcher_.Avalonia.ViewModels.Dialogs;
 
 public class BackupSource
 {
-    public string Name { get; set; }
-    public string Path { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Path { get; set; } = string.Empty;
 }
 
 public class WorldListItem
 {
-    public string Name { get; set; }
-    public string FolderName { get; set; }
-    public string FullPath { get; set; }
-    public Bitmap IconBitmap { get; set; }
-    public string Version { get; set; }
-    public string WorldId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string FolderName { get; set; } = string.Empty;
+    public string FullPath { get; set; } = string.Empty;
+    public Bitmap? IconBitmap { get; set; }
+    public string Version { get; set; } = string.Empty;
+    public string WorldId { get; set; } = string.Empty;
     public bool IsVersionVisible => !string.IsNullOrEmpty(Version) && Version != "Unknown" && Version != "?";
 }
 
@@ -39,8 +39,8 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private ObservableCollection<BackupSource> _sources = new();
 
-    private BackupSource _selectedSource;
-    public BackupSource SelectedSource
+    private BackupSource? _selectedSource;
+    public BackupSource? SelectedSource
     {
         get => _selectedSource;
         set
@@ -54,8 +54,8 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private ObservableCollection<WorldListItem> _worlds = new();
 
-    private WorldListItem _selectedWorld;
-    public WorldListItem SelectedWorld
+    private WorldListItem? _selectedWorld;
+    public WorldListItem? SelectedWorld
     {
         get => _selectedWorld;
         set
@@ -78,20 +78,20 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private ObservableCollection<WorldBackupInfo> _backups = new();
 
-    [ObservableProperty] private string _createBackupBtnText;
-    [ObservableProperty] private string _zipArchiveText;
-    [ObservableProperty] private string _restoreBtnText;
-    [ObservableProperty] private string _deleteBtnText;
-    [ObservableProperty] private string _windowTitle;
-    [ObservableProperty] private string _sourceLabel;
-    [ObservableProperty] private string _worldsListTitle;
-    [ObservableProperty] private string _noWorldsFoundText;
-    [ObservableProperty] private string _placeholderText;
-    [ObservableProperty] private string _historyTitle;
-    [ObservableProperty] private string _noBackupsForWorldText;
+    [ObservableProperty] private string _createBackupBtnText = string.Empty;
+    [ObservableProperty] private string _zipArchiveText = string.Empty;
+    [ObservableProperty] private string _restoreBtnText = string.Empty;
+    [ObservableProperty] private string _deleteBtnText = string.Empty;
+    [ObservableProperty] private string _windowTitle = string.Empty;
+    [ObservableProperty] private string _sourceLabel = string.Empty;
+    [ObservableProperty] private string _worldsListTitle = string.Empty;
+    [ObservableProperty] private string _noWorldsFoundText = string.Empty;
+    [ObservableProperty] private string _placeholderText = string.Empty;
+    [ObservableProperty] private string _historyTitle = string.Empty;
+    [ObservableProperty] private string _noBackupsForWorldText = string.Empty;
 
-    [ObservableProperty] private string _selectedWorldVersionText;
-    [ObservableProperty] private string _selectedWorldFolderText;
+    [ObservableProperty] private string _selectedWorldVersionText = string.Empty;
+    [ObservableProperty] private string _selectedWorldFolderText = string.Empty;
 
     [ObservableProperty] private bool _isNoWorldsVisible;
     [ObservableProperty] private bool _isPlaceholderVisible = true;
@@ -196,7 +196,7 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
                     var dirInfo = new DirectoryInfo(dir);
                     string iconPath = Path.Combine(dir, "icon.png");
 
-                    Bitmap bmp = null;
+                    Bitmap? bmp = null;
                     if (File.Exists(iconPath))
                     {
                         try
@@ -338,7 +338,8 @@ public partial class WorldBackupViewModel : ObservableObject, IDisposable
             IsWorking = true;
             try
             {
-                string savesRoot = Directory.GetParent(SelectedWorld.FullPath).FullName;
+                string? savesRoot = Directory.GetParent(SelectedWorld.FullPath)?.FullName;
+                if (string.IsNullOrEmpty(savesRoot)) return;
                 await WorldBackupService.RestoreWorldBackupAsync(backup.FullPath, savesRoot);
 
                 await Dispatcher.UIThread.InvokeAsync(() =>

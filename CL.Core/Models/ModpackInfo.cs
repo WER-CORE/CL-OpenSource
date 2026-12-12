@@ -8,14 +8,14 @@ namespace CL.Core.Models
 {
     public class ModpackInfo
     {
-        public string Name { get; set; }
-        public string TypeSite { get; set; }
-        public string MinecraftVersion { get; set; }
-        public string LoaderVersion { get; set; }
-        public string LoaderType { get; set; }
-        public string Path { get; set; }
-        public string PathJson { get; set; }
-        public string UrlImage { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string TypeSite { get; set; } = string.Empty;
+        public string MinecraftVersion { get; set; } = string.Empty;
+        public string LoaderVersion { get; set; } = string.Empty;
+        public string LoaderType { get; set; } = string.Empty;
+        public string Path { get; set; } = string.Empty;
+        public string PathJson { get; set; } = string.Empty;
+        public string UrlImage { get; set; } = string.Empty;
         public bool IsConsoleLogOpened { get; set; } = false;
         public int OPack { get; set; } = 4096;
         public int Wdith { get; set; } = 800;

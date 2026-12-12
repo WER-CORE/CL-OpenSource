@@ -60,7 +60,7 @@ namespace CL.Core.Services
         {
             var versions = await _versionLoader.GetForgeVersions(mcVersion);
 
-            ForgeVersion foundVersion = null;
+            ForgeVersion? foundVersion = null;
             if (!string.IsNullOrWhiteSpace(forgeVersion) &&
                 !forgeVersion.Equals("Unknown", StringComparison.OrdinalIgnoreCase) &&
                 !forgeVersion.Equals("Auto", StringComparison.OrdinalIgnoreCase))
@@ -164,7 +164,7 @@ namespace CL.Core.Services
         public async Task<string> Install(string mcVersion, string neoForgeVersion, NeoForgeInstallOptions options)
         {
             var versions = await _versionLoader.GetNeoForgeVersions(mcVersion);
-            NeoForgeVersion foundVersion = null;
+            NeoForgeVersion? foundVersion = null;
             if (!string.IsNullOrWhiteSpace(neoForgeVersion) &&
                 !neoForgeVersion.Equals("Unknown", StringComparison.OrdinalIgnoreCase) &&
                 !neoForgeVersion.Equals("Auto", StringComparison.OrdinalIgnoreCase))
@@ -228,7 +228,7 @@ namespace CL.Core.Services
 
         private string getJavaPath(IVersion version)
         {
-            string text = _launcher.GetJavaPath(version);
+            string? text = _launcher.GetJavaPath(version);
             if (string.IsNullOrEmpty(text) || !File.Exists(text))
             {
                 text = _launcher.GetDefaultJavaPath();

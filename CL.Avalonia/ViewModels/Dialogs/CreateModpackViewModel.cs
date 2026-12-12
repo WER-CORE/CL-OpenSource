@@ -641,7 +641,7 @@ public partial class CreateModpackViewModel : ObservableObject, IDisposable
             ProjectId = selectedVerInfo.ModId,
             FileId = selectedVerInfo.VersionId,
             Loader = SelectedLoaderType,
-            Version = SelectedMinecraftVersion,
+            Version = SelectedMinecraftVersion ?? string.Empty,
             Url = selectedVerInfo.DownloadUrl,
             LoaderType = SelectedLoaderType,
             Type = _selectMod switch { 0 => "mod", 1 => "shader", 2 => "resourcepack", 3 => "map", 4 => "datapack", _ => "mod" },

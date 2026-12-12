@@ -228,7 +228,6 @@ namespace CL.Core.Services
 
             try
             {
-                System.Net.ServicePointManager.DefaultConnectionLimit = 256;
                 var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
                 var httpClient = WebHelper.Client;
                 int safeThreads = Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
@@ -256,7 +255,7 @@ namespace CL.Core.Services
                     instLauncher.FileProgressChanged += (sender, args) =>
                     {
                         int fileProgress = args.TotalTasks > 0 ? (int)((double)args.ProgressedTasks / args.TotalTasks * 100) : 0;
-                        dowloadProgress.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name);
+                        dowloadProgress.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name ?? string.Empty);
                         dowloadProgress.UpdateVersionProgress(fileProgress, versionLabel);
                     };
 
@@ -513,7 +512,7 @@ namespace CL.Core.Services
                     action["ip"] = config.ServerIp;
                     action["port"] = config.ServerPort.ToString();
                     action["loader"] = loaderName.ToLower();
-                    action["loaderVersion"] = loaderVersion;
+                    action["loaderVersion"] = loaderVersion ?? string.Empty;
                 }
                 else
                 {
@@ -521,7 +520,7 @@ namespace CL.Core.Services
                     action["name"] = loaderName;
                     action["version"] = minecraftVersion;
                     action["loader"] = loaderName.ToLower();
-                    action["loaderVersion"] = loaderVersion;
+                    action["loaderVersion"] = loaderVersion ?? string.Empty;
                 }
 
                 if (SettingsManager.Default.EnableMod_LatestActions) { await _lastActionService.AddLastActionAsync(action); }
@@ -772,7 +771,7 @@ namespace CL.Core.Services
             {
                 case LoaderType.Forge:
                     var forge = new NoAdForgeInstaller(launcher);
-                    string forgeVersionName = await forge.Install(mcVersion, loaderVersion, new CmlLib.Core.Installer.Forge.ForgeInstallOptions { CancellationToken = token });
+                    string forgeVersionName = await forge.Install(mcVersion, loaderVersion ?? string.Empty, new CmlLib.Core.Installer.Forge.ForgeInstallOptions { CancellationToken = token });
                     await EnsureVersionFilesInstalledAsync(forgeVersionName, launcher, token);
                     return forgeVersionName;
 
@@ -800,7 +799,7 @@ namespace CL.Core.Services
 
                 case LoaderType.NeoForge:
                     var neoForge = new NoAdNeoForgeInstaller(launcher);
-                    string neoForgeVersionName = await neoForge.Install(mcVersion, loaderVersion, new CmlLib.Core.Installer.NeoForge.Installers.NeoForgeInstallOptions { CancellationToken = token });
+                    string neoForgeVersionName = await neoForge.Install(mcVersion, loaderVersion ?? string.Empty, new CmlLib.Core.Installer.NeoForge.Installers.NeoForgeInstallOptions { CancellationToken = token });
                     await EnsureVersionFilesInstalledAsync(neoForgeVersionName, launcher, token);
                     return neoForgeVersionName;
 
@@ -987,7 +986,7 @@ namespace CL.Core.Services
             }
             if (!string.IsNullOrEmpty(versionName))
             {
-                string proxyPort = GetProxyPort(versionName);
+                string? proxyPort = GetProxyPort(versionName);
                 if (proxyPort != null)
                 {
                     var argsList = baseOptions.ExtraJvmArguments != null
@@ -1011,7 +1010,7 @@ namespace CL.Core.Services
             }
         }
 
-        public static string GetProxyPort(string version)
+        public static string? GetProxyPort(string? version)
         {
             if (string.IsNullOrWhiteSpace(version)) return null;
             version = version.Trim().ToLowerInvariant();

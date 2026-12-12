@@ -10,25 +10,25 @@ namespace CL.Core.Services
     public class ModInfo
     {
         public int Index { get; set; }
-        public string ImageURL { get; set; }
-        public string Name { get; set; }
-        public string ProjectId { get; set; }
-        public string FileId { get; set; }
-        public string Loader { get; set; }
-        public string LoaderType { get; set; }
-        public string Version { get; set; }
-        public string Url { get; set; }
-        public string Type { get; set; }
-        public string Slug { get; set; }
-        public string FileName { get; set; }
+        public string ImageURL { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public string ProjectId { get; set; } = string.Empty;
+        public string FileId { get; set; } = string.Empty;
+        public string Loader { get; set; } = string.Empty;
+        public string LoaderType { get; set; } = string.Empty;
+        public string Version { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+        public string Slug { get; set; } = string.Empty;
+        public string FileName { get; set; } = string.Empty;
     }
     public class ModFile
     {
         [JsonProperty("url")]
-        public string Url { get; set; }
+        public string Url { get; set; } = string.Empty;
 
         [JsonProperty("filename")]
-        public string Filename { get; set; }
+        public string Filename { get; set; } = string.Empty;
 
         [JsonProperty("primary")]
         public bool Primary { get; set; }

@@ -200,7 +200,7 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Controls
                 {
                     await Task.WhenAll(availableLangs.Select(lang => LocalizationFetcher.DownloadLanguageAsync(lang)));
                 }
-                LocalizationManager.LoadLanguage(SettingsManager.Default.LanguageCode);
+                LocalizationManager.LoadLanguage(SettingsManager.Default.LanguageCode ?? string.Empty);
                 ViewModel.StatusText = LocalizationManager.GetString("LoadScreen.LoadingText", "Завантаження ресурсів...");
             }
             catch { }

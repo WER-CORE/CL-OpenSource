@@ -8,7 +8,7 @@ namespace CL_CLegendary_Launcher_.Avalonia.ViewModels.Dialogs;
 
 public partial class ColorPickerDialogViewModel : ObservableObject
 {
-    public Action<bool> CloseAction { get; set; }
+    public Action<bool>? CloseAction { get; set; }
 
     [ObservableProperty]
     private Color _selectedColor;

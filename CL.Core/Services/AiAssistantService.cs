@@ -24,7 +24,7 @@ namespace CL.Core.Services
     public class AiAssistantService
     {
         private static readonly SemaphoreSlim _kbFileLock = new SemaphoreSlim(1, 1);
-        private List<KnownIssue> _knowledgeBase;
+        private List<KnownIssue> _knowledgeBase = new();
         private static readonly HttpClient SharedClient = new HttpClient();
         private readonly HttpClient _client;
 
@@ -196,7 +196,7 @@ namespace CL.Core.Services
                 return string.Format(LocalizationManager.GetString("AI.CriticalError", "Критична помилка комунікації з нейроядром: {0}"), ex.Message);
             }
         }
-        private async Task<string> AskGeminiAsync(string prompt, string apiKey)
+        private async Task<string?> AskGeminiAsync(string prompt, string apiKey)
         {
             if (!string.IsNullOrWhiteSpace(apiKey) && apiKey != Secrets.API_KEY_Gemini)
             {
@@ -295,7 +295,7 @@ namespace CL.Core.Services
             return JObject.Parse(responseBody).SelectToken("choices[0].message.content")?.Value<string>();
         }
 
-        private async Task<string> AskOllamaAsync(string prompt, string modelName)
+        private async Task<string?> AskOllamaAsync(string prompt, string modelName)
         {
             var requestBody = new
             {
@@ -333,37 +333,37 @@ namespace CL.Core.Services
     public class KnowledgeBaseRoot
     {
         [JsonProperty("known_issues")]
-        public List<KnownIssue> KnownIssues { get; set; }
+        public List<KnownIssue> KnownIssues { get; set; } = new();
     }
     public class KnownIssue
     {
-        [JsonProperty("id")] public string Id { get; set; }
-        [JsonProperty("keywords")] public List<string> Keywords { get; set; }
-        [JsonProperty("response")] public string Response { get; set; }
+        [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+        [JsonProperty("keywords")] public List<string> Keywords { get; set; } = new();
+        [JsonProperty("response")] public string Response { get; set; } = string.Empty;
     }
     public class GeminiResponseModel
     {
-        [JsonProperty("candidates")] public List<GeminiCandidate> Candidates { get; set; }
+        [JsonProperty("candidates")] public List<GeminiCandidate> Candidates { get; set; } = new();
     }
     public class GeminiCandidate
     {
-        [JsonProperty("content")] public GeminiContent Content { get; set; }
+        [JsonProperty("content")] public GeminiContent? Content { get; set; }
     }
     public class GeminiContent
     {
-        [JsonProperty("parts")] public List<GeminiPart> Parts { get; set; }
+        [JsonProperty("parts")] public List<GeminiPart> Parts { get; set; } = new();
     }
     public class GeminiPart
     {
-        [JsonProperty("text")] public string Text { get; set; }
+        [JsonProperty("text")] public string Text { get; set; } = string.Empty;
     }
     public class OllamaResponseModel
     {
-        [JsonProperty("response")] public string Response { get; set; }
+        [JsonProperty("response")] public string Response { get; set; } = string.Empty;
     }
     public class VercelResponseModel
     {
         [JsonProperty("answer")]
-        public string Answer { get; set; }
+        public string Answer { get; set; } = string.Empty;
     }
 }

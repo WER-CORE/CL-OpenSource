@@ -8,9 +8,9 @@ namespace CL.Core.Models
 {
     public class VersionLogItem
     {
-        public string VersionId { get; set; }
-        public string IconPath { get; set; }
-        public string VersionType { get; set; }
+        public string VersionId { get; set; } = string.Empty;
+        public string IconPath { get; set; } = string.Empty;
+        public string VersionType { get; set; } = string.Empty;
         public override string ToString()
         {
             return VersionId;

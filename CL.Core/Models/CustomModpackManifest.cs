@@ -9,12 +9,12 @@ namespace CL.Core.Models
 {
     public class CustomModpackManifest
     {
-        public string Name { get; set; }
-        public string Author { get; set; }
-        public string Version { get; set; }
-        public string Minecraft { get; set; }
-        public string Loader { get; set; }
-        public string LoaderVersion { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
+        public string Version { get; set; } = string.Empty;
+        public string Minecraft { get; set; } = string.Empty;
+        public string Loader { get; set; } = string.Empty;
+        public string LoaderVersion { get; set; } = string.Empty;
         public bool HasCustomIcon { get; set; }
         public List<ModInfo> Files { get; set; } = new List<ModInfo>();
     }

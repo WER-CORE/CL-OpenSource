@@ -115,14 +115,14 @@
                                         BorderThickness="1" CornerRadius="6" Margin="0,0,0,5"
                                         Background="{DynamicResource MainBackgroundBrushServer}" Height="50">
                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="5">
-                                                <TextBox x:Name="Width" Width="50" Height="35" Text="{Binding WidthText, Mode=TwoWay}"
+                                                <TextBox x:Name="ResolutionWidthInput" Width="50" Height="35" Text="{Binding WidthText, Mode=TwoWay}"
                                                  Background="Transparent" BorderBrush="{x:Null}"
                                                  Foreground="{DynamicResource MainForegroundBrush}" FontSize="12"
                                                  HorizontalContentAlignment="Center" />
                                                 <TextBlock Text="X" FontSize="12"
                                                    Foreground="{DynamicResource MainForegroundBrush}"
                                                    VerticalAlignment="Center" />
-                                                <TextBox x:Name="Height" Width="50" Height="35" Text="{Binding HeightText, Mode=TwoWay}"
+                                                <TextBox x:Name="ResolutionHeightInput" Width="50" Height="35" Text="{Binding HeightText, Mode=TwoWay}"
                                                  Background="Transparent" BorderBrush="{x:Null}"
                                                  Foreground="{DynamicResource MainForegroundBrush}" FontSize="12"
                                                  HorizontalContentAlignment="Center" />

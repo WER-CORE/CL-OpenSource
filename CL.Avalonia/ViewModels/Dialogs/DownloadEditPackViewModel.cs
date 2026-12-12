@@ -114,7 +114,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         ApplyLocalization();
         LoadVariableCurrentPack();
         LoadQueueFromJson();
-        UpdateModsListAsync();
+        _ = UpdateModsListAsync();
     }
 
     public void ApplyLocalization()
@@ -393,7 +393,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
     private void Search()
     {
         CurrentPage = 0;
-        UpdateModsListAsync();
+        _ = UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -405,7 +405,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         IsCurseForgeSelected = false;
         SiteDownload = "Modrinth";
         CurrentPage = 0;
-        UpdateModsListAsync();
+        _ = UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -417,7 +417,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         IsCurseForgeSelected = true;
         SiteDownload = "CurseForge";
         CurrentPage = 0;
-        UpdateModsListAsync();
+        _ = UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -428,7 +428,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         {
             CurrentPage--;
             ScrollToTopRequested?.Invoke();
-            UpdateModsListAsync();
+            _ = UpdateModsListAsync();
         }
     }
 
@@ -438,7 +438,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         AvaloniaSoundService.Click();
         CurrentPage++;
         ScrollToTopRequested?.Invoke();
-        UpdateModsListAsync();
+        _ = UpdateModsListAsync();
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -477,7 +477,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
             ProjectId = CurrentlySelectingMod.ProjectId,
             FileId = currentFileId,
             Loader = CurrentLoaderVersion,
-            Version = SelectedVersion,
+            Version = SelectedVersion ?? string.Empty,
             Url = _fileUrlDownload[SelectedModVersionIndex],
             LoaderType = LoaderNow,
             Type = SelectMod switch { 0 => "mod", 1 => "resourcepack", 2 => "shader", 3 => "map", _ => "mod" },
@@ -649,16 +649,23 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var app = (App)global::Avalonia.Application.Current!;
-        var desktop = (global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)app.ApplicationLifetime!;
+        if (global::Avalonia.Application.Current is not App app
+            || app.ApplicationLifetime is not global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+            || app.ServiceProvider == null)
+        {
+            return;
+        }
 
         var progressDialog = new Views.Dialogs.DownloadProgressDialog();
-        var progressVm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadProgressViewModel>(app.ServiceProvider!);
+        var progressVm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadProgressViewModel>(app.ServiceProvider);
         using var cts = new System.Threading.CancellationTokenSource();
         var token = cts.Token;
         progressVm.CTS = cts;
         progressDialog.SetViewModel(progressVm);
-        _ = progressDialog.ShowDialog(desktop.MainWindow!);
+        if (desktop.MainWindow != null)
+        {
+            _ = progressDialog.ShowDialog(desktop.MainWindow);
+        }
 
         try
         {
