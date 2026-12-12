@@ -125,6 +125,7 @@
 		<PackageReference Include="SDL3-CS.Windows" Version="3.4.20" Condition="$(RuntimeIdentifier.StartsWith('win')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows')))" />
 		<PackageReference Include="SDL3-CS.Linux" Version="3.4.20" Condition="$(RuntimeIdentifier.StartsWith('linux')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Linux')))" />
 		<PackageReference Include="SDL3-CS.MacOS" Version="3.4.20" Condition="$(RuntimeIdentifier.StartsWith('osx')) or ('$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('OSX')))" />
+		<PackageReference Include="System.Text.Json" Version="11.0.1" />
 		<PackageReference Include="Velopack" Version="1.2.161" />
 	</ItemGroup>
 

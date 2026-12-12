@@ -76,15 +76,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '8.0.x'
-
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '10.0.x'
           dotnet-quality: 'preview'
 
       - name: Generate compiled secrets
@@ -303,15 +298,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '8.0.x'
-
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '10.0.x'
           dotnet-quality: 'preview'
 
       - name: Generate compiled secrets
@@ -414,10 +404,15 @@ jobs:
             - --share=network
             - --share=ipc
             - --socket=x11
+            - --socket=wayland
             - --socket=pulseaudio
             - --device=dri
-            - --filesystem=~/.minecraft:create
+            - --device=input
+            - --device-if=all:!has-input-device
+            - --filesystem=xdg-download
+            - --filesystem=/run/media
             - --filesystem=xdg-run/discord-ipc-0
+            - --filesystem=xdg-run/app/com.discordapp.Discord:create
           
           modules:
             - name: clegendary-launcher
@@ -543,15 +538,10 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Setup .NET 8
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '8.0.x'
-
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.x'
+          dotnet-version: '10.0.x'
           dotnet-quality: 'preview'
 
       - name: Generate compiled secrets
