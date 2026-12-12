@@ -1,5 +1,4 @@
 # Clegendary Launcher
-
 Український лаунчер з відкритим кодом для Minecraft: Java Edition. Працює на Windows, Linux і macOS.
 
 <div align="center">
