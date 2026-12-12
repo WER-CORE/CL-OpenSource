@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace CL.Core.Input;
@@ -15,7 +16,7 @@ public static class PlatformInputInjectorFactory
 
         if (OperatingSystem.IsLinux())
         {
-            return new LinuxInputInjector();
+            return new LinuxCompositeInputInjector();
         }
 
         if (OperatingSystem.IsMacOS())
@@ -24,6 +25,105 @@ public static class PlatformInputInjectorFactory
         }
 
         return new NoOpInputInjector();
+    }
+}
+
+public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
+{
+    private readonly bool _preferPortal;
+    private readonly WaylandPortalInputInjector? _portal;
+    private readonly LinuxInputInjector _x11;
+
+    public LinuxCompositeInputInjector()
+    {
+        _preferPortal = ShouldPreferWaylandPortal();
+        _portal = _preferPortal ? new WaylandPortalInputInjector() : null;
+        _x11 = new LinuxInputInjector();
+    }
+
+    public static bool ShouldPreferWaylandPortal()
+    {
+        if (!OperatingSystem.IsLinux()) return false;
+        return File.Exists("/.flatpak-info") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+    }
+
+    public bool IsAvailable => (_portal?.IsAvailable == true) || _x11.IsAvailable;
+
+    public void WarmUp()
+    {
+        if (_preferPortal && _portal != null)
+        {
+            _portal.WarmUp();
+            return;
+        }
+
+        _x11.WarmUp();
+    }
+
+    public void KeyDown(VirtualKey key)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.KeyDown(key);
+            return;
+        }
+        _x11.KeyDown(key);
+    }
+
+    public void KeyUp(VirtualKey key)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.KeyUp(key);
+            return;
+        }
+        _x11.KeyUp(key);
+    }
+
+    public void MouseMoveRelative(int dx, int dy)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.MouseMoveRelative(dx, dy);
+            return;
+        }
+        _x11.MouseMoveRelative(dx, dy);
+    }
+
+    public void MouseDown(MouseButton button)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.MouseDown(button);
+            return;
+        }
+        _x11.MouseDown(button);
+    }
+
+    public void MouseUp(MouseButton button)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.MouseUp(button);
+            return;
+        }
+        _x11.MouseUp(button);
+    }
+
+    public void MouseWheel(int delta)
+    {
+        if (_portal?.IsAvailable == true)
+        {
+            _portal.MouseWheel(delta);
+            return;
+        }
+        _x11.MouseWheel(delta);
+    }
+
+    public void Dispose()
+    {
+        _portal?.Dispose();
+        _x11.Dispose();
     }
 }
 
