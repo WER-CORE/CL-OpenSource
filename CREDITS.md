@@ -42,5 +42,5 @@ This project uses assets and libraries from various sources. We are grateful to 
 * **Usage of Libraries:** All third-party libraries and assets are used strictly for functionality and technical implementation.  
     **Використання бібліотек:** Усі сторонні бібліотеки та ресурси використовуються виключно для забезпечення технічної функціональності програми.
 
-* **Monetization & Partnerships:** The launcher is free to use. To support development and server costs, we offer paid promotion services for game servers (Partners). This does not restrict the functionality of the software for the end-user.
-    **Монетизація та Партнерство:** Лаунчер є безкоштовним для використання. Для підтримки розробки та оплати серверних витрат ми пропонуємо платні послуги просування ігрових серверів (Партнери). Це жодним чином не обмежує функціонал програми для кінцевого користувача.
+* **Monetization & Partnerships:** The launcher is free to use.
+  **Монетизація та Партнерство:** Лаунчер є безкоштовним для використання.
