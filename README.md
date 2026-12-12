@@ -1,5 +1,4 @@
 # Clegendary Launcher
-
 Український лаунчер з відкритим кодом для Minecraft: Java Edition. Працює на Windows, Linux і macOS.
 
 [Завантажити](https://github.com/WER-CORE/CL-Win-Edition--Update/releases/latest) · [Сайт](https://cl-launcher.app/) · [Вікі](https://wiki.cl-launcher.app/) · [Discord](https://discord.gg/RhyZjACs2U)
@@ -75,6 +74,7 @@ dotnet test CL.Crossplatform.sln -c Release
 - [Долучитися до перекладу на Crowdin](https://uk.crowdin.com/project/clegendary-launcher).
 - [Запропонувати зміни в коді](CONTRIBUTING.md).
 
+![Alt](https://repobeats.axiom.co/api/embed/eb135a870c7422a436699f200c0a2d07feaf6f70.svg "Repobeats analytics image")
 ## Ліцензія
 
 Код поширюється за [GNU GPL v3 з додатковими умовами](LICENSE). Див. також [політику конфіденційності](PRIVACY.md) і [подяки авторам сторонніх бібліотек та ресурсів](CREDITS.md).
