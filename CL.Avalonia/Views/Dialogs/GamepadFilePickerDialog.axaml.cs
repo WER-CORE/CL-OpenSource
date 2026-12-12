@@ -35,10 +35,11 @@ public sealed class QuickPlaceRow
     public string Label { get; }
     public string Path { get; }
     public string Kind { get; }
+    public bool IsStart => Kind == "Start";
     public bool IsDesktop => Kind == "Desktop";
     public bool IsDownloads => Kind == "Downloads";
     public bool IsLauncher => Kind == "Launcher";
-    public bool IsDefaultFolderIcon => !IsDesktop && !IsDownloads && !IsLauncher;
+    public bool IsDefaultFolderIcon => !IsStart && !IsDesktop && !IsDownloads && !IsLauncher;
 }
 
 public sealed class FileEntryRow
@@ -143,6 +144,12 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
 
     public bool HandleGamepadAction(UiNavAction action)
     {
+        if (action == UiNavAction.Tertiary)
+        {
+            GamepadKeyboardDialog.OpenForTextBox(SearchTextBox);
+            return true;
+        }
+
         if (action == UiNavAction.Back)
         {
             if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Visual focused &&
@@ -173,6 +180,8 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
         TitleTextBlock.Text = resolvedTitle;
 
         PlacesHeaderTextBlock.Text = LocalizationManager.GetString("FilePicker.Places", "Швидкий доступ");
+        SearchTextBox.PlaceholderText = LocalizationManager.GetString("FilePicker.SearchPlaceholder", "Пошук за назвою...");
+        ToolTip.SetTip(ClearSearchButton, LocalizationManager.GetString("FilePicker.ClearSearch", "Очистити фільтр"));
         UpButtonTextBlock.Text = LocalizationManager.GetString("FilePicker.Up", "Вгору");
         EmptyFolderTextBlock.Text = LocalizationManager.GetString("FilePicker.EmptyFolder", "Папка порожня");
         FileNameLabelTextBlock.Text = LocalizationManager.GetString("FilePicker.FileName", "Ім'я файлу:");
@@ -235,7 +244,11 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
         UpButton.IsEnabled = GamepadFileBrowserLogic.GetParentDirectory(path) != null;
 
         bool foldersOnly = _mode == GamepadFilePickerMode.OpenFolder;
-        IReadOnlyList<FileBrowserEntry> entries = GamepadFileBrowserLogic.ListEntries(path, foldersOnly, _allowedExtensions);
+        IReadOnlyList<FileBrowserEntry> entries = GamepadFileBrowserLogic.ListEntries(
+            path,
+            foldersOnly,
+            _allowedExtensions,
+            SearchTextBox.Text);
         List<FileEntryRow> rows = entries.Select(e => new FileEntryRow(e)).ToList();
 
         EntriesListBox.ItemsSource = rows;
@@ -458,6 +471,20 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
     }
 
     private void UpButton_Click(object? sender, RoutedEventArgs e) => NavigateUp(focusFirstEntry: false);
+
+    private void SearchTextBox_TextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ClearSearchButton.IsVisible = !string.IsNullOrEmpty(SearchTextBox.Text);
+        if (!string.IsNullOrEmpty(_currentDirectory))
+        {
+            LoadDirectory(_currentDirectory, focusFirstEntry: false);
+        }
+    }
+
+    private void ClearSearchButton_Click(object? sender, RoutedEventArgs e)
+    {
+        SearchTextBox.Text = string.Empty;
+    }
 
     private void SystemDialogButton_Click(object? sender, RoutedEventArgs e)
     {

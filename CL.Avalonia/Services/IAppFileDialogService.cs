@@ -33,4 +33,8 @@ public interface IAppFileDialogService
         string? defaultExtension = null,
         IReadOnlyList<AppFileTypeFilter>? filters = null,
         string? initialDirectory = null);
+
+    Task OpenFolderInExplorerAsync(
+        Window? owner,
+        string folderPath);
 }

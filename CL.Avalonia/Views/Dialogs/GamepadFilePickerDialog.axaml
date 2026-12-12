@@ -39,7 +39,7 @@
                     BorderThickness="0,0,0,1"
                     Padding="16,0"
                     PointerPressed="Header_PointerPressed">
-                <Grid ColumnDefinitions="*,Auto">
+                <Grid ColumnDefinitions="*,260,Auto,Auto" ColumnSpacing="8">
                     <TextBlock x:Name="TitleTextBlock"
                                Grid.Column="0"
                                Text="Вибір файлу"
@@ -47,9 +47,32 @@
                                Foreground="{DynamicResource MainForegroundBrush}"
                                FontFamily="{DynamicResource AppFontFamily}"
                                FontSize="15"
-                               FontWeight="SemiBold" />
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBox x:Name="SearchTextBox"
+                             Grid.Column="1"
+                             Classes="cl-input"
+                             Height="32"
+                             VerticalAlignment="Center"
+                             FontFamily="{DynamicResource AppFontFamily}"
+                             FontSize="12"
+                             PlaceholderText="Пошук за назвою..."
+                             TextChanged="SearchTextBox_TextChanged" />
+                    <Button x:Name="ClearSearchButton"
+                            Grid.Column="2"
+                            Classes="subtle-action"
+                            Click="ClearSearchButton_Click"
+                            IsVisible="False"
+                            Width="32"
+                            Height="30"
+                            CornerRadius="6"
+                            Padding="0"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center">
+                        <ic:SymbolIcon Symbol="Dismiss" FontSize="13" />
+                    </Button>
                     <Button x:Name="CloseButton"
-                            Grid.Column="1"
+                            Grid.Column="3"
                             Classes="close-btn subtle-action"
                             Click="CloseButton_Click"
                             Width="34"

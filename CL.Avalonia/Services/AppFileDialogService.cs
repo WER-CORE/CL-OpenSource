@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -8,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CL.Core.Platform;
 using CL.Core.Services;
 using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.Views.Dialogs;
@@ -168,6 +170,31 @@ public sealed class AppFileDialogService : IAppFileDialogService
 
         IStorageFile? saved = await StorageDialogHelper.SaveFilePickerAsync(options, resolvedOwner);
         return StorageItemHelper.TryGetSafeLocalPath(saved);
+    }
+
+    public async Task OpenFolderInExplorerAsync(Window? owner, string folderPath)
+    {
+        if (string.IsNullOrWhiteSpace(folderPath)) return;
+
+        if (!Directory.Exists(folderPath))
+        {
+            Directory.CreateDirectory(folderPath);
+        }
+
+        if (IsGamepadActive())
+        {
+            Window? resolvedOwner = StorageDialogHelper.ResolveActiveOwnerWindow(owner);
+            if (resolvedOwner != null)
+            {
+                var explorer = new GamepadFileExplorerDialog(folderPath);
+                IInputElement? previousFocus = resolvedOwner.FocusManager?.GetFocusedElement();
+                await explorer.ShowDialog(resolvedOwner);
+                RestoreOwnerFocus(resolvedOwner, previousFocus);
+                return;
+            }
+        }
+
+        UrlOpener.Open(folderPath);
     }
 
     private static IReadOnlyList<FilePickerFileType>? ConvertFilters(IReadOnlyList<AppFileTypeFilter>? filters)
