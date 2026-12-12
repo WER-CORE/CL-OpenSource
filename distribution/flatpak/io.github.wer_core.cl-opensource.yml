@@ -13,6 +13,7 @@ finish-args:
   - --socket=wayland
   - --socket=pulseaudio
   - --device=dri
+  - --system-talk-name=net.hadess.SwitcherooControl
   - --device=input
   - --device-if=all:!has-input-device
   - --filesystem=~/.ClMinecraft:create

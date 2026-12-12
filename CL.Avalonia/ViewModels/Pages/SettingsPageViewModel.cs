@@ -100,6 +100,7 @@ public partial class SettingsPageViewModel : ObservableObject
     [ObservableProperty] private bool _modDep;
     [ObservableProperty] private bool _enableGlassEffect;
     [ObservableProperty] private bool _fullScreen;
+    [ObservableProperty] private bool _useDiscreteGpu;
     [ObservableProperty] private bool _enableAutoBackup;
     [ObservableProperty] private bool _isCrashReportingEnabled;
     [ObservableProperty] private bool _enableSound;
@@ -310,6 +311,7 @@ public partial class SettingsPageViewModel : ObservableObject
         ModDep = SettingsManager.Default.ModDep;
         EnableGlassEffect = !SettingsManager.Default.DisableGlassEffect;
         FullScreen = SettingsManager.Default.FullScreen;
+        UseDiscreteGpu = SettingsManager.Default.UseDiscreteGpu;
         EnableAutoBackup = SettingsManager.Default.EnableAutoBackup;
         MaxAutoBackups = SettingsManager.Default.MaxAutoBackups > 0 ? SettingsManager.Default.MaxAutoBackups : (byte)3;
         IsCrashReportingEnabled = SettingsManager.Default.IsCrashReportingEnabled;
@@ -474,6 +476,15 @@ public partial class SettingsPageViewModel : ObservableObject
     {
         _soundService.PlayClick();
         SettingsManager.Default.FullScreen = value;
+        Save();
+    }
+
+    partial void OnUseDiscreteGpuChanged(bool value)
+    {
+        if (SettingsManager.Default.UseDiscreteGpu == value) return;
+
+        _soundService.PlayClick();
+        SettingsManager.Default.UseDiscreteGpu = value;
         Save();
     }
 

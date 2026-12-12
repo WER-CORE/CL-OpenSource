@@ -95,6 +95,8 @@ public partial class SettingsPage : UserControl
         Loc_Settings_DevConsoleDesc.Text = LocalizationManager.GetString("Settings.DevConsoleDesc", "Відкриває вікно з технічною інформацією під час гри");
         Loc_Settings_FullScreenTitle.Text = LocalizationManager.GetString("Settings.FullScreenTitle", "Повноекранний режим");
         Loc_Settings_FullScreenDesc.Text = LocalizationManager.GetString("Settings.FullScreenDesc", "Запускає гру на весь монітор без рамок вікна");
+        Loc_Settings_DiscreteGpuTitle.Text = LocalizationManager.GetString("Settings.DiscreteGpuTitle", "Використовувати дискретну відеокарту");
+        Loc_Settings_DiscreteGpuDesc.Text = LocalizationManager.GetString("Settings.DiscreteGpuDesc", "Надає перевагу дискретній відеокарті під час запуску Minecraft, якщо система підтримує її вибір.");
         Loc_Settings_ResolutionTitle.Text = LocalizationManager.GetString("Settings.ResolutionTitle", "Роздільна здатність екрану");
         Loc_Settings_ResolutionDesc.Text = LocalizationManager.GetString("Settings.ResolutionDesc", "Розмір вікна гри.");
         Loc_Settings_RamTitle.Text = LocalizationManager.GetString("Settings.RamTitle", "Оперативна пам’ять (RAM)");

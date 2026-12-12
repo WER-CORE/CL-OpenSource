@@ -55,6 +55,12 @@ public class AvaloniaWindowController : IMainWindowController
             desktop.MainWindow.Close();
     }
 
+    public void Hide()
+    {
+        if (global::Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow?.Hide();
+    }
+
     public void Restore()
     {
         if (global::Avalonia.Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
