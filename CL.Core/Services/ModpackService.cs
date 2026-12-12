@@ -1195,6 +1195,10 @@ namespace CL.Core.Services
 
                 await DiscordController.UpdatePresence(string.Format(LocalizationManager.GetString("DiscordRPC.PlayingModpack", "Грає в мод-збірку {0}"), nameModPack), resetTimer: true);
 
+                using var gpuPreference = await DiscreteGpuPreference.ApplyAsync(
+                    process.StartInfo, SettingsManager.Default.UseDiscreteGpu, token);
+                token.ThrowIfCancellationRequested();
+
                 StartModpackProcess(
                     process,
                     installedModpack.IsConsoleLogOpened,
@@ -1210,10 +1214,15 @@ namespace CL.Core.Services
 
                 if (SettingsManager.Default.CloseLaucnher)
                 {
-                    ServiceLocator.Current.GetService<IMainWindowController>().Close();
+                    var window = ServiceLocator.Current.GetService<IMainWindowController>();
+                    if (gpuPreference is null)
+                        window.Close();
+                    else
+                        window.Hide();
                 }
                 await MemoryCleaner.FlushMemoryAsync(trimWorkingSet: true);
                 await process.WaitForExitAsync();
+                gpuPreference?.Dispose();
                 GameLaunchService.ClearActiveProcessState(process);
                 int exitCode = process.ExitCode;
 

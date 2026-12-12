@@ -7,6 +7,7 @@ namespace CL.Core.Interfaces
         void SetPlayButtonText(string text);
         void SetInstallVersionOnPlay(bool value);
         void Minimize();
+        void Hide();
         void Restore();
         void Close();
         void ShowGameLog(Process process);

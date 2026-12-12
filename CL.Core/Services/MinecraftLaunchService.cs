@@ -2,6 +2,7 @@
 using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
+using CL.Core.Platform;
 using CmlLib.Core;
 using CmlLib.Core.Auth;
 using CmlLib.Core.ProcessBuilder;
@@ -55,9 +56,26 @@ namespace CL.Core.Services
                 request.VersionName, options, cancellationToken: token);
 
             status?.Report("Запуск...");
-            process.Start();
-
-            return process;
+            IDisposable? gpuPreference = null;
+            try
+            {
+                gpuPreference = await DiscreteGpuPreference.ApplyAsync(
+                    process.StartInfo, SettingsManager.Default.UseDiscreteGpu, token);
+                token.ThrowIfCancellationRequested();
+                if (gpuPreference is not null)
+                {
+                    process.Exited += (_, _) => gpuPreference.Dispose();
+                    process.EnableRaisingEvents = true;
+                }
+                process.Start();
+                return process;
+            }
+            catch
+            {
+                gpuPreference?.Dispose();
+                process.Dispose();
+                throw;
+            }
         }
     }
 }
