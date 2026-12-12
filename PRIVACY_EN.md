@@ -44,7 +44,7 @@ If you create your own modification or fork of the launcher, you must:
 6.2. **Complete Anonymity of Technical Data (Article 11 and Recital 26 GDPR):**
 Crash and error reports are **strictly anonymous** and contain no personal identifiers, user credentials, or IP addresses. Because developers deliberately do not collect information that would permit the identification of an individual user among technical reports, these logs are exempt from individual identification or selective deletion under Article 11 of the GDPR. All technical error reports are automatically and permanently deleted by the server upon expiration of the retention period (up to 90 days).
 6.3. Official contact channels for inquiries and feedback:
-- **Official Email:** [clsup125@gmail.com](mailto:clsup125@gmail.com)
+- **Official Email:** [support@cl-launcher.app](mailto:support@cl-launcher.app)
 - **GitHub Issues:** [https://github.com/WER-CORE/CL-OpenSource/issues](https://github.com/WER-CORE/CL-OpenSource/issues)
 - **Discord:** clegendary
 
