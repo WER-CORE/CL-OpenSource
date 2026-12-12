@@ -30,7 +30,6 @@ public sealed class GamepadInputService : IDisposable
     private bool _isStarted;
     private bool _disposed;
     private bool? _lastGateAllowed;
-    private int _hintShownForProcessId;
     private int _warmedUpForProcessId;
 
     public GamepadInputService(
@@ -65,7 +64,6 @@ public sealed class GamepadInputService : IDisposable
     public event Action<GamepadDeviceInfo>? GamepadConnected;
     public event Action<GamepadDeviceInfo>? GamepadDisconnected;
     public event Action<GamepadInputBinding>? RawInputCaptured;
-    public event Action<GamepadGlyphStyle>? GamepadEmulationHintRequested;
 
     public void SaveMappingConfig()
     {
@@ -122,7 +120,6 @@ public sealed class GamepadInputService : IDisposable
         bool isGameRunning = gameProcess != null;
         if (!isGameRunning)
         {
-            _hintShownForProcessId = 0;
             _warmedUpForProcessId = 0;
         }
         else if (_warmedUpForProcessId != gameProcess!.Id)
@@ -137,7 +134,11 @@ public sealed class GamepadInputService : IDisposable
                 _emulationService.WarmUp();
             }
         }
-        bool isGameFocused = isGameRunning && _emulationService.IsProcessFocused(gameProcess!.Id);
+        Window? activeWindow = ResolveActiveWindow();
+        bool isWindowActive = activeWindow is { IsActive: true, IsVisible: true } || IsAnyDesktopWindowActive();
+        bool isGameFocused = isGameRunning &&
+            (_emulationService.IsProcessFocused(gameProcess!.Id) ||
+             (OperatingSystem.IsLinux() && !isWindowActive));
 
         if (isGameRunning && isGameFocused)
         {
@@ -154,11 +155,6 @@ public sealed class GamepadInputService : IDisposable
                 if (_snapshot.IsConnected)
                 {
                     RefreshResolvedGlyphStyle(_snapshot.GlyphStyle);
-                    if (!SettingsManager.Default.HideGamepadEmulationHint && _hintShownForProcessId != gameProcess!.Id)
-                    {
-                        _hintShownForProcessId = gameProcess.Id;
-                        GamepadEmulationHintRequested?.Invoke(CurrentGlyphStyle);
-                    }
                 }
 
                 GamepadEmulationInput emuInput = BuildEmulationInput(in _snapshot);
@@ -179,8 +175,6 @@ public sealed class GamepadInputService : IDisposable
             _emulationService.ReleaseAllInputs();
         }
 
-        Window? activeWindow = ResolveActiveWindow();
-        bool isWindowActive = activeWindow is { IsActive: true, IsVisible: true } || IsAnyDesktopWindowActive();
         bool isMinimized = activeWindow?.WindowState == WindowState.Minimized;
 
         bool allowed = _gate.Evaluate(isWindowActive, isMinimized, isGameRunning, _repeatState);
