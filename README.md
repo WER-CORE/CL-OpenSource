@@ -1,7 +1,21 @@
 # Clegendary Launcher
 Український лаунчер з відкритим кодом для Minecraft: Java Edition. Працює на Windows, Linux і macOS.
 
+<div align="center">
+
+[![Release](https://img.shields.io/github/v/release/WER-CORE/CL-Win-Edition--Update?label=Release)](https://github.com/WER-CORE/CL-Win-Edition--Update/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/WER-CORE/CL-Win-Edition--Update/total?label=Downloads)](https://github.com/WER-CORE/CL-Win-Edition--Update/releases)
+[![GitHub Stars](https://img.shields.io/github/stars/WER-CORE/CL-OpenSource?label=Stars)](https://github.com/WER-CORE/CL-OpenSource/stargazers)
+![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
+![Made in Ukraine](https://img.shields.io/badge/Made%20in-Ukraine-0057b7)
+
+</div>
+
 [Завантажити](https://github.com/WER-CORE/CL-Win-Edition--Update/releases/latest) · [Сайт](https://cl-launcher.app/) · [Вікі](https://wiki.cl-launcher.app/) · [Discord](https://discord.gg/RhyZjACs2U)
+
+Ми розвиваємо український програмний продукт і хочемо, щоб у гравців була якісна альтернатива закритим та небажаним лаунчерам.
+
+> **Свій до свого по своє.** 🇺🇦
 
 ## Можливості
 
@@ -74,9 +88,18 @@ dotnet test CL.Crossplatform.sln -c Release
 - [Долучитися до перекладу на Crowdin](https://uk.crowdin.com/project/clegendary-launcher).
 - [Запропонувати зміни в коді](CONTRIBUTING.md).
 
-![Alt](https://repobeats.axiom.co/api/embed/eb135a870c7422a436699f200c0a2d07feaf6f70.svg "Repobeats analytics image")
+![Графік активності розробки Clegendary Launcher](https://repobeats.axiom.co/api/embed/eb135a870c7422a436699f200c0a2d07feaf6f70.svg "Repobeats analytics image")
+
 ## Ліцензія
 
 Код поширюється за [GNU GPL v3 з додатковими умовами](LICENSE). Див. також [політику конфіденційності](PRIVACY.md) і [подяки авторам сторонніх бібліотек та ресурсів](CREDITS.md).
 
 Clegendary Launcher є незалежним проєктом. Торговельна марка Minecraft належить Mojang Synergies AB.
+
+---
+
+<div align="center">
+
+**Підтримайте розвиток українського open-source — залиште ⭐ репозиторію, якщо проєкт вам корисний.**
+
+</div>
