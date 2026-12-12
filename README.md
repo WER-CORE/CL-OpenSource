@@ -9,6 +9,8 @@
 ![Platforms](https://img.shields.io/badge/Platforms-Windows%20%7C%20Linux%20%7C%20macOS-555)
 ![Made in Ukraine](https://img.shields.io/badge/Made%20in-Ukraine-0057b7)
 
+![Графік активності розробки Clegendary Launcher](https://repobeats.axiom.co/api/embed/eb135a870c7422a436699f200c0a2d07feaf6f70.svg "Repobeats analytics image")
+
 </div>
 
 [Завантажити](https://github.com/WER-CORE/CL-Win-Edition--Update/releases/latest) · [Сайт](https://cl-launcher.app/) · [Вікі](https://wiki.cl-launcher.app/) · [Discord](https://discord.gg/RhyZjACs2U)
@@ -87,8 +89,6 @@ dotnet test CL.Crossplatform.sln -c Release
 - [Повідомити про помилку або запропонувати зміну](https://github.com/WER-CORE/CL-OpenSource/issues). У звіті про помилку вкажіть версію лаунчера, ОС і кроки відтворення.
 - [Долучитися до перекладу на Crowdin](https://uk.crowdin.com/project/clegendary-launcher).
 - [Запропонувати зміни в коді](CONTRIBUTING.md).
-
-![Графік активності розробки Clegendary Launcher](https://repobeats.axiom.co/api/embed/eb135a870c7422a436699f200c0a2d07feaf6f70.svg "Repobeats analytics image")
 
 ## Ліцензія
 
