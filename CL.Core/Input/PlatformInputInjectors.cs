@@ -410,7 +410,16 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
         if (!EnsureDisplayInitialized() || (dx == 0 && dy == 0)) return;
         try
         {
-            XTestFakeRelativeMotionEvent(_display, dx, dy, 0);
+            IntPtr root = XDefaultRootWindow(_display);
+            if (root != IntPtr.Zero &&
+                XQueryPointer(_display, root, out _, out _, out int currentX, out int currentY, out _, out _, out _) != 0)
+            {
+                XTestFakeMotionEvent(_display, -1, currentX + dx, currentY + dy, 0);
+            }
+            else
+            {
+                XTestFakeRelativeMotionEvent(_display, dx, dy, 0);
+            }
             XFlush(_display);
         }
         catch (Exception ex)
@@ -521,8 +530,26 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
     [DllImport("libX11.so.6")]
     private static extern uint XKeysymToKeycode(IntPtr display, ulong keysym);
 
+    [DllImport("libX11.so.6")]
+    private static extern IntPtr XDefaultRootWindow(IntPtr display);
+
+    [DllImport("libX11.so.6")]
+    private static extern int XQueryPointer(
+        IntPtr display,
+        IntPtr w,
+        out IntPtr rootReturn,
+        out IntPtr childReturn,
+        out int rootXReturn,
+        out int rootYReturn,
+        out int winXReturn,
+        out int winYReturn,
+        out uint maskReturn);
+
     [DllImport("libXtst.so.6")]
     private static extern int XTestQueryExtension(IntPtr display, out int eventBase, out int errorBase, out int major, out int minor);
+
+    [DllImport("libXtst.so.6")]
+    private static extern int XTestFakeMotionEvent(IntPtr display, int screenNumber, int x, int y, ulong delay);
 
     [DllImport("libXtst.so.6")]
     private static extern int XTestFakeKeyEvent(IntPtr display, uint keycode, int isPress, ulong delay);

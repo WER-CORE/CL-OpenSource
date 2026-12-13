@@ -283,4 +283,52 @@ public class GamepadDesktopEmulationTests
 
         Assert.Equal(2, mock.WarmUpCalls);
     }
+
+    [Fact]
+    public void RightStick_AccumulatesFractionalMouseDeltas_AndResetsInDeadzone()
+    {
+        var mock = new MockInputInjector();
+        using var service = new GamepadDesktopEmulationService(mock)
+        {
+            Mode = GamepadEmulationMode.AllVersions,
+            LookSensitivity = 1.0f
+        };
+
+        service.Update(MakeInput(rx: 0.45f, ry: 0f), 8.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Empty(mock.MouseMoves);
+
+        for (int i = 0; i < 14; i++)
+        {
+            service.Update(MakeInput(rx: 0.45f, ry: 0f), 8.0, true, true, LoaderType.Vanilla, "1.21.4");
+        }
+
+        Assert.NotEmpty(mock.MouseMoves);
+        Assert.All(mock.MouseMoves, move => Assert.True(move.Dx >= 1 && move.Dy == 0));
+
+        service.Update(MakeInput(rx: 0f, ry: 0f), 8.0, true, true, LoaderType.Vanilla, "1.21.4");
+        mock.MouseMoves.Clear();
+
+        service.Update(MakeInput(rx: 0.45f, ry: 0f), 8.0, true, true, LoaderType.Vanilla, "1.21.4");
+        Assert.Empty(mock.MouseMoves);
+    }
+
+    [Fact]
+    public void WaylandPortalInputInjector_MapsVirtualKeysToExpectedEvdevKeycodes()
+    {
+        Assert.Equal(17, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.W));
+        Assert.Equal(30, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.A));
+        Assert.Equal(31, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.S));
+        Assert.Equal(32, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.D));
+        Assert.Equal(57, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Space));
+        Assert.Equal(42, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.LeftShift));
+        Assert.Equal(18, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.E));
+        Assert.Equal(16, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Q));
+        Assert.Equal(1, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Escape));
+        Assert.Equal(15, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Tab));
+        Assert.Equal(63, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.F5));
+        Assert.Equal(103, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Up));
+        Assert.Equal(108, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Down));
+        Assert.Equal(105, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Left));
+        Assert.Equal(106, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Right));
+    }
 }

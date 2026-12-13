@@ -93,8 +93,8 @@ public sealed class GamepadDesktopEmulationService : IDisposable
     private bool _prevRightBumper;
     private double _smoothedVelX;
     private double _smoothedVelY;
-    private double _mouseAccumX;
-    private double _mouseAccumY;
+    private float _mouseRemainderX;
+    private float _mouseRemainderY;
 
     public GamepadDesktopEmulationService(IInputInjector injector, IGameWindowFocusProvider? focusProvider = null)
     {
@@ -260,8 +260,8 @@ public sealed class GamepadDesktopEmulationService : IDisposable
         _prevRightBumper = false;
         _smoothedVelX = 0;
         _smoothedVelY = 0;
-        _mouseAccumX = 0;
-        _mouseAccumY = 0;
+        _mouseRemainderX = 0f;
+        _mouseRemainderY = 0f;
         _frameStopwatch.Reset();
         IsEmulationActive = false;
     }
@@ -288,8 +288,8 @@ public sealed class GamepadDesktopEmulationService : IDisposable
         {
             _smoothedVelX = 0;
             _smoothedVelY = 0;
-            _mouseAccumX = 0;
-            _mouseAccumY = 0;
+            _mouseRemainderX = 0f;
+            _mouseRemainderY = 0f;
             return;
         }
 
@@ -308,16 +308,16 @@ public sealed class GamepadDesktopEmulationService : IDisposable
         _smoothedVelX += (targetVelX - _smoothedVelX) * alpha;
         _smoothedVelY += (targetVelY - _smoothedVelY) * alpha;
 
-        _mouseAccumX += _smoothedVelX * clampedDt;
-        _mouseAccumY += _smoothedVelY * clampedDt;
+        _mouseRemainderX += (float)(_smoothedVelX * clampedDt);
+        _mouseRemainderY += (float)(_smoothedVelY * clampedDt);
 
-        int dx = (int)Math.Truncate(_mouseAccumX);
-        int dy = (int)Math.Truncate(_mouseAccumY);
+        int dx = (int)MathF.Truncate(_mouseRemainderX);
+        int dy = (int)MathF.Truncate(_mouseRemainderY);
 
         if (dx != 0 || dy != 0)
         {
-            _mouseAccumX -= dx;
-            _mouseAccumY -= dy;
+            _mouseRemainderX -= dx;
+            _mouseRemainderY -= dy;
             _injector.MouseMoveRelative(dx, dy);
         }
     }
