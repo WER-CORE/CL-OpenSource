@@ -16,6 +16,7 @@
     <SolidColorBrush x:Key="InputBorderBrush">#38FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="SubtleBorderBrush">#26FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="SubtleHoverBrush">#1AFFFFFF</SolidColorBrush>
+    <SolidColorBrush x:Key="SubtleHighlightBrush">#14FFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="SubtlePressedBrush">#2BFFFFFF</SolidColorBrush>
     <SolidColorBrush x:Key="ModalScrimBrush">#8C000000</SolidColorBrush>
     <SolidColorBrush x:Key="LinkForegroundBrush">#FF60A5FA</SolidColorBrush>

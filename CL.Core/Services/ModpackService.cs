@@ -1195,6 +1195,9 @@ namespace CL.Core.Services
 
                 await DiscordController.UpdatePresence(string.Format(LocalizationManager.GetString("DiscordRPC.PlayingModpack", "Грає в мод-збірку {0}"), nameModPack), resetTimer: true);
 
+                PreviewConsoleLogger.Info(
+                    $"Launching Modpack | Name={nameModPack} | Version={version} | Loader={loaderType} ({versionMod}) | RAM={config.MaximumRamMb}MB | Java={process.StartInfo.FileName}");
+
                 StartModpackProcess(
                     process,
                     installedModpack.IsConsoleLogOpened,

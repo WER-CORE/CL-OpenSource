@@ -27,6 +27,8 @@
         <Style Selector="ToggleSwitch">
             <Setter Property="OnContent" Value="{x:Null}" />
             <Setter Property="OffContent" Value="{x:Null}" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="Padding" Value="0" />
         </Style>
         <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
             <Setter Property="Background" Value="Transparent" />
@@ -88,8 +90,6 @@
         <Style Selector="TextBox.search-input:disabled, TextBox.cl-input:disabled">
             <Setter Property="Opacity" Value="0.5" />
         </Style>
-
-        <!-- Спільні стилі ToolTip, ProgressBar та ComboBox -->
         <Style Selector="ToolTip">
             <Setter Property="Background" Value="{DynamicResource MainBackgroundBrushServer}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
@@ -100,8 +100,18 @@
         <Style Selector="ProgressBar">
             <Setter Property="CornerRadius" Value="4" />
         </Style>
-        <Style Selector="ComboBox:focus-visible, Button:focus-visible, ListBoxItem:focus-visible, MenuItem:focus-visible, DropDownButton:focus-visible, ComboBoxItem:focus-visible, Border:focus-visible, CheckBox:focus-visible, ToggleSwitch:focus-visible, Slider:focus-visible, ScrollViewer:focus-visible">
+        <Style Selector="ComboBox:focus-visible, Button:focus-visible, ListBox:focus-visible, ListBoxItem:focus-visible, MenuItem:focus-visible, DropDownButton:focus-visible, ComboBoxItem:focus-visible, Border:focus-visible, CheckBox:focus-visible, ToggleSwitch:focus-visible, Slider:focus-visible, ScrollViewer:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
+        </Style>
+        <Style Selector="ComboBox:focus /template/ Border#HighlightBackground, ComboBox:focus-visible /template/ Border#HighlightBackground">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="ComboBox:focus /template/ ContentPresenter, ComboBox:focus-visible /template/ ContentPresenter, ComboBox:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ComboBox:focus /template/ Border#Background, ComboBox:pointerover /template/ Border#Background">
+            <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
         </Style>
         <Style Selector=".gamepad-nav ComboBox:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
@@ -111,12 +121,16 @@
         <Style Selector=".gamepad-nav ComboBox:focus-visible /template/ Border#Background">
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+        </Style>
+        <Style Selector=".gamepad-nav ComboBox:focus-visible /template/ Border#HighlightBackground">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="ComboBox:disabled">
             <Setter Property="Opacity" Value="0.5" />
         </Style>
 
-        <!-- Спільний стиль інтерактивних кнопок із hover/pressed/focus-visible/disabled -->
         <Style Selector="Button.subtle-action">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
@@ -185,6 +199,9 @@
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}" />
         </Style>
+        <Style Selector="ToggleSwitch:focus /template/ ContentPresenter, ToggleSwitch:focus-visible /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
         <Style Selector=".gamepad-nav ToggleSwitch:focus-visible, .gamepad-nav CheckBox:focus-visible">
             <Setter Property="FocusAdorner">
                 <FocusAdornerTemplate>
@@ -199,20 +216,38 @@
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
         </Style>
+        <Style Selector="ListBox:focus, ListBox:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem:focus /template/ ContentPresenter, ListBoxItem:focus-visible /template/ ContentPresenter, ListBoxItem:selected:focus /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+        </Style>
+        <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+        </Style>
         <Style Selector=".gamepad-nav ListBoxItem:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector=".gamepad-nav ListBoxItem:focus-visible /template/ ContentPresenter">
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
+        <Style Selector="MenuItem:focus /template/ Border#PART_LayoutRoot, MenuItem:focus-visible /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+        </Style>
         <Style Selector=".gamepad-nav MenuItem:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
         </Style>
         <Style Selector="MenuFlyoutPresenter, FlyoutPresenter, ContextMenu">
             <Setter Property="Background" Value="{DynamicResource MainBackgroundBrushServer}" />
@@ -237,20 +272,24 @@
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
-        <Style Selector="DropDownButton:pointerover /template/ ContentPresenter">
+        <Style Selector="DropDownButton:focus /template/ ContentPresenter, DropDownButton:focus-visible /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="DropDownButton:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
         </Style>
-        <Style Selector="DropDownButton:pressed /template/ ContentPresenter">
+        <Style Selector="DropDownButton:pressed /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
         </Style>
         <Style Selector=".gamepad-nav DropDownButton:focus-visible">
             <Setter Property="FocusAdorner" Value="{x:Null}" />
             <Setter Property="BorderThickness" Value="2" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
         </Style>
         <Style Selector=".gamepad-nav DropDownButton:focus-visible /template/ ContentPresenter">
-            <Setter Property="BorderThickness" Value="2" />
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="ComboBox /template/ Border#PopupBorder">
             <Setter Property="Background" Value="{DynamicResource MainBackgroundBrushServer}" />
@@ -263,15 +302,26 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="CornerRadius" Value="6" />
         </Style>
+        <Style Selector="ComboBoxItem:focus /template/ ContentPresenter, ComboBoxItem:focus-visible /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
         <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
         </Style>
-        <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
+        <Style Selector="ComboBoxItem:selected /template/ ContentPresenter, ComboBoxItem:selected:focus /template/ ContentPresenter, ComboBoxItem:selected:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
         </Style>
         <Style Selector=".gamepad-nav ComboBoxItem:focus-visible /template/ ContentPresenter">
-            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+            <Setter Property="BorderThickness" Value="1.5" />
             <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Slider /template/ RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+        </Style>
+        <Style Selector="Slider /template/ Thumb">
+            <Setter Property="Focusable" Value="False" />
         </Style>
         <Style Selector=".gamepad-nav Slider:focus-visible">
             <Setter Property="FocusAdorner">
@@ -279,7 +329,9 @@
                     <Border BorderThickness="2"
                             BorderBrush="{DynamicResource GamepadFocusBorderBrush}"
                             Background="Transparent"
-                            CornerRadius="6" />
+                            CornerRadius="6"
+                            Padding="6,4"
+                            Margin="-6,-4" />
                 </FocusAdornerTemplate>
             </Setter>
         </Style>

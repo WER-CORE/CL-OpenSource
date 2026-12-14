@@ -34,11 +34,14 @@ public partial class App : Application
 
         PlatformPaths.MigrateLegacyAppData();
         SettingsManager.Load();
+        PreviewConsoleLogger.Info(
+            $"Settings loaded | LauncherPath={SettingsManager.Default.PathLacunher} | Theme={SettingsManager.Default.Them} | Language={SettingsManager.Default.LanguageCode}");
         CrashReportManager.ApplySettings(SettingsManager.Default.IsCrashReportingEnabled);
         CheckAndCreateDefaultPath();
 
         string initialLang = string.IsNullOrWhiteSpace(SettingsManager.Default.LanguageCode) ? "uk_UA" : SettingsManager.Default.LanguageCode;
         LocalizationManager.LoadLanguage(initialLang);
+        PreviewConsoleLogger.Info($"Localization loaded | Language={LocalizationManager.CurrentLanguage}");
 
         UrlOpener.ErrorHandler = (ex, target) =>
         {
@@ -52,6 +55,7 @@ public partial class App : Application
         };
 
         ServiceProvider = ConfigureServices();
+        PreviewConsoleLogger.Info($"Services initialized | Theme={SettingsManager.Default.Them}");
 
         ServiceLocator.Current.Initialize(ServiceProvider);
 

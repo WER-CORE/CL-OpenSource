@@ -35,6 +35,7 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
         Screenshots.Clear();
         Sources.Clear();
         _isInitialized = false;
+        ScreenshotCount = 0;
         IsNoScreenshotsVisible = true;
     }
 
@@ -44,6 +45,8 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     [ObservableProperty] private ScreenshotSourceItem? _selectedSource;
     [ObservableProperty] private ScreenshotItem? _selectedScreenshot;
     [ObservableProperty] private bool _isActionPanelVisible;
+    [ObservableProperty] private bool _isPreviewOpen;
+    [ObservableProperty] private int _screenshotCount;
     [ObservableProperty] private bool _isNoScreenshotsVisible = true;
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _selectedFileName = string.Empty;
@@ -133,6 +136,7 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
             {
                 Screenshots.Clear();
                 SelectedScreenshot = null;
+                ScreenshotCount = 0;
                 IsNoScreenshotsVisible = true;
                 return;
             }
@@ -148,10 +152,12 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
                 {
                     Screenshots.Add(item);
                 }
+                ScreenshotCount = items.Count;
                 IsNoScreenshotsVisible = false;
             }
             else
             {
+                ScreenshotCount = 0;
                 IsNoScreenshotsVisible = true;
             }
         }
@@ -190,6 +196,21 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
+    public void OpenPreview()
+    {
+        if (SelectedScreenshot != null)
+        {
+            IsPreviewOpen = true;
+        }
+    }
+
+    [RelayCommand]
+    public void ClosePreview()
+    {
+        IsPreviewOpen = false;
+    }
+
+    [RelayCommand]
     private void ExecuteDeleteScreenshot() => DeleteScreenshot();
 
     public bool DeleteScreenshot()
@@ -201,6 +222,8 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
         {
             Screenshots.Remove(target);
             SelectedScreenshot = null;
+            IsPreviewOpen = false;
+            ScreenshotCount = Screenshots.Count;
             if (Screenshots.Count == 0) IsNoScreenshotsVisible = true;
             return true;
         }

@@ -33,12 +33,43 @@ public partial class GalleryPage : UserControl
     {
         InitializeComponent();
 
+        AddHandler(GotFocusEvent, OnGalleryControlGotFocus, RoutingStrategies.Bubble);
+        AddHandler(KeyDownEvent, OnGalleryKeyDown, RoutingStrategies.Tunnel);
+
         var sp = (Application.Current as App)?.ServiceProvider;
         _focusScopeTrap = sp?.GetService(typeof(FocusScopeTrap)) as FocusScopeTrap;
 
         if (DataContext is not GalleryPageViewModel)
         {
             DataContext = sp?.GetService(typeof(GalleryPageViewModel)) as GalleryPageViewModel ?? new GalleryPageViewModel();
+        }
+    }
+
+    private static void OnGalleryControlGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod is NavigationMethod.Directional or NavigationMethod.Tab && e.Source is Control ctrl)
+        {
+            ctrl.BringIntoView();
+        }
+    }
+
+    private void OnGalleryKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (PreviewOverlay != null && PreviewOverlay.IsVisible && e.Key == Key.Escape)
+        {
+            ClosePreviewOverlay();
+            e.Handled = true;
+            return;
+        }
+
+        if (e.Key == Key.Enter &&
+            PreviewOverlay is { IsVisible: false } &&
+            ScreenshotsList.SelectedItem is ScreenshotItem &&
+            TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is Control focused &&
+            (ReferenceEquals(focused, ScreenshotsList) || focused is ListBoxItem))
+        {
+            OpenPreviewOverlay();
+            e.Handled = true;
         }
     }
 
@@ -58,6 +89,7 @@ public partial class GalleryPage : UserControl
             SourceSelector.ItemsSource = _boundVm.Sources;
             ScreenshotsList.ItemsSource = _boundVm.Screenshots;
             _boundVm.PropertyChanged += OnViewModelPropertyChanged;
+            UpdateScreenshotCountText();
         }
     }
 
@@ -76,6 +108,7 @@ public partial class GalleryPage : UserControl
     {
         base.OnDetachedFromVisualTree(e);
         SettingsPageViewModel.LanguageConfigurationChanged -= OnLanguageChanged;
+        _focusScopeTrap?.PopScope(PreviewOverlay);
         _focusScopeTrap?.PopScope(ActionPanel);
     }
 
@@ -83,13 +116,28 @@ public partial class GalleryPage : UserControl
 
     public void ApplyLocalization()
     {
-        if (BtnOpenFolder != null) BtnOpenFolder.Content = LocalizationManager.GetString("Gallery.OpenFolderBtn", "Відкрити папку");
+        if (Loc_TxtGalleryTitle != null) Loc_TxtGalleryTitle.Text = LocalizationManager.GetString("Sidebar.Gallery", "Галерея");
+        if (Loc_TxtGalleryOpenFolder != null) Loc_TxtGalleryOpenFolder.Text = LocalizationManager.GetString("Gallery.OpenFolderBtn", "Відкрити папку");
+        if (Loc_TxtGalleryEmptyOpenFolder != null) Loc_TxtGalleryEmptyOpenFolder.Text = LocalizationManager.GetString("Gallery.OpenFolderBtn", "Відкрити папку");
         if (BtnRefresh != null) ToolTip.SetTip(BtnRefresh, LocalizationManager.GetString("Sidebar.ToolTipRefresh", "Оновити"));
         if (Loc_TxtGalleryEmptyTitle != null) Loc_TxtGalleryEmptyTitle.Text = LocalizationManager.GetString("Gallery.EmptyTitle", "Тут поки що порожньо");
         if (Loc_TxtGalleryEmptyDesc != null) Loc_TxtGalleryEmptyDesc.Text = LocalizationManager.GetString("Gallery.EmptyDesc", "Зробіть скріншот у грі (F2), щоб він з'явився тут");
-        if (Loc_TxtGallerySelected != null) Loc_TxtGallerySelected.Text = LocalizationManager.GetString("Gallery.Selected", "ОБРАНО");
-        if (BtnOpenImage != null) BtnOpenImage.Content = LocalizationManager.GetString("Gallery.OpenImageBtn", "Відкрити");
-        if (BtnDelete != null) BtnDelete.Content = LocalizationManager.GetString("Gallery.DeleteBtn", "Видалити");
+        if (Loc_TxtGallerySelected != null) Loc_TxtGallerySelected.Text = LocalizationManager.GetString("Gallery.Selected", "Обрано");
+        if (Loc_TxtGalleryPreviewBtn != null) Loc_TxtGalleryPreviewBtn.Text = LocalizationManager.GetString("Gallery.PreviewBtn", "Перегляд");
+        if (Loc_TxtGalleryOpenBtn != null) Loc_TxtGalleryOpenBtn.Text = LocalizationManager.GetString("Gallery.OpenImageBtn", "Відкрити");
+        if (Loc_TxtGalleryDeleteBtn != null) Loc_TxtGalleryDeleteBtn.Text = LocalizationManager.GetString("Gallery.DeleteBtn", "Видалити");
+        if (Loc_TxtGalleryPreviewOpenBtn != null) Loc_TxtGalleryPreviewOpenBtn.Text = LocalizationManager.GetString("Gallery.OpenImageBtn", "Відкрити");
+        if (Loc_TxtGalleryPreviewDeleteBtn != null) Loc_TxtGalleryPreviewDeleteBtn.Text = LocalizationManager.GetString("Gallery.DeleteBtn", "Видалити");
+        if (Loc_TxtGalleryCloseBtn != null) Loc_TxtGalleryCloseBtn.Text = LocalizationManager.GetString("Generic.Close", "Закрити");
+        UpdateScreenshotCountText();
+    }
+
+    private void UpdateScreenshotCountText()
+    {
+        if (ScreenshotCountText == null) return;
+        int count = _boundVm?.ScreenshotCount ?? 0;
+        string template = LocalizationManager.GetString("Gallery.CountFormat", "{0} знімків");
+        ScreenshotCountText.Text = string.Format(template, count);
     }
 
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -105,6 +153,10 @@ public partial class GalleryPage : UserControl
 
             case nameof(GalleryPageViewModel.IsNoScreenshotsVisible):
                 NoScreenshotsText.IsVisible = _boundVm.IsNoScreenshotsVisible;
+                break;
+
+            case nameof(GalleryPageViewModel.ScreenshotCount):
+                UpdateScreenshotCountText();
                 break;
 
             case nameof(GalleryPageViewModel.SelectedSource):
@@ -166,9 +218,9 @@ public partial class GalleryPage : UserControl
                 onBack: CloseActionPanelFromGamepad);
             Dispatcher.UIThread.Post(() =>
             {
-                if (ActionPanel.IsVisible && BtnOpenImage is { IsVisible: true, IsEffectivelyEnabled: true })
+                if (ActionPanel.IsVisible && BtnPreviewImage is { IsVisible: true, IsEffectivelyEnabled: true })
                 {
-                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(BtnOpenImage, NavigationMethod.Directional, KeyModifiers.None);
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(BtnPreviewImage, NavigationMethod.Directional, KeyModifiers.None);
                 }
             }, DispatcherPriority.Loaded);
         }
@@ -200,7 +252,50 @@ public partial class GalleryPage : UserControl
     }
 
     public void ScreenshotsList_DoubleTapped(object? sender, TappedEventArgs e) =>
-        BtnOpenImage_Click(sender, e);
+        OpenPreviewOverlay();
+
+    public void BtnPreviewImage_Click(object? sender, RoutedEventArgs e)
+    {
+        AvaloniaSoundService.Click();
+        OpenPreviewOverlay();
+    }
+
+    public void BtnPreviewClose_Click(object? sender, RoutedEventArgs e)
+    {
+        AvaloniaSoundService.Click();
+        ClosePreviewOverlay();
+    }
+
+    private void OpenPreviewOverlay()
+    {
+        if (_boundVm?.SelectedScreenshot == null || PreviewOverlay == null) return;
+
+        ScreenshotItem item = _boundVm.SelectedScreenshot;
+        PreviewFileNameText.Text = item.FileName;
+        PreviewMetaText.Text = $"{item.CreationDate}  |  {item.FileSize}";
+        _boundVm.OpenPreview();
+        PreviewOverlay.IsVisible = true;
+        _focusScopeTrap?.PushScope(
+            PreviewOverlay,
+            returnFocusTo: _lastSelectedContainer ?? ScreenshotsList,
+            onBack: ClosePreviewOverlay);
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (PreviewOverlay.IsVisible && BtnPreviewCloseText is { IsVisible: true, IsEffectivelyEnabled: true })
+            {
+                TopLevel.GetTopLevel(this)?.FocusManager?.Focus(BtnPreviewCloseText, NavigationMethod.Directional, KeyModifiers.None);
+            }
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void ClosePreviewOverlay()
+    {
+        if (PreviewOverlay == null) return;
+        PreviewOverlay.IsVisible = false;
+        _boundVm?.ClosePreview();
+        _focusScopeTrap?.PopScope(PreviewOverlay);
+    }
 
     public void BtnOpenImage_Click(object? sender, RoutedEventArgs e)
     {
@@ -214,6 +309,7 @@ public partial class GalleryPage : UserControl
         int deletedIndex = ScreenshotsList.SelectedIndex;
         if (_boundVm != null && _boundVm.DeleteScreenshot())
         {
+            ClosePreviewOverlay();
             _isUpdatingSelectionProgrammatically = true;
             try
             {

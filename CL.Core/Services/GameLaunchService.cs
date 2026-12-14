@@ -485,6 +485,9 @@ namespace CL.Core.Services
 
                 await DiscordController.UpdatePresence(string.Format(LocalizationManager.GetString("DiscordRPC.PlayingVersion", "Грає версію {0}"), versionName), resetTimer: true);
 
+                PreviewConsoleLogger.Info(
+                    $"Launching Minecraft | Version={versionName} | Loader={loaderType} ({loaderVersion ?? "none"}) | RAM={config.MaximumRamMb}MB | Java={process.StartInfo.FileName}");
+
                 token.ThrowIfCancellationRequested();
 
                 if (SettingsManager.Default.EnableLog)

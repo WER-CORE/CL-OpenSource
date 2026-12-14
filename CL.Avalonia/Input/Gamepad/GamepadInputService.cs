@@ -29,7 +29,6 @@ public sealed class GamepadInputService : IDisposable
     private DispatcherTimer? _timer;
     private bool _isStarted;
     private bool _disposed;
-    private bool? _lastGateAllowed;
     private int _warmedUpForProcessId;
 
     public GamepadInputService(
@@ -106,7 +105,6 @@ public sealed class GamepadInputService : IDisposable
         _emulationService.ReleaseAllInputs();
         _router.DeactivateGamepadNavigation();
         _repeatState.Reset();
-        _lastGateAllowed = null;
     }
 
     private void OnTick(object? sender, EventArgs e)
@@ -131,6 +129,8 @@ public sealed class GamepadInputService : IDisposable
                     GameLaunchService.ActiveMinecraftVersion))
             {
                 _warmedUpForProcessId = gameProcess.Id;
+                PreviewConsoleLogger.Info(
+                    $"Gamepad emulation warmup | PID={gameProcess.Id} | Version={GameLaunchService.ActiveMinecraftVersion} | Loader={GameLaunchService.ActiveLoaderType} | Mode={_emulationService.Mode}");
                 _emulationService.WarmUp();
             }
         }
@@ -178,11 +178,6 @@ public sealed class GamepadInputService : IDisposable
         bool isMinimized = activeWindow?.WindowState == WindowState.Minimized;
 
         bool allowed = _gate.Evaluate(isWindowActive, isMinimized, isGameRunning, _repeatState);
-        if (_lastGateAllowed != allowed)
-        {
-            _lastGateAllowed = allowed;
-            Debug.WriteLine($"[Gamepad][Input] Gate allowed={allowed} (active={isWindowActive}, minimized={isMinimized}, gameRunning={isGameRunning}, win={activeWindow?.GetType().Name ?? "null"})");
-        }
 
         if (!allowed)
         {
@@ -336,12 +331,15 @@ public sealed class GamepadInputService : IDisposable
 
     private void OnBackendDeviceConnected(GamepadDeviceInfo info)
     {
+        PreviewConsoleLogger.Info(
+            $"Gamepad connected | Name={info.Name} | Style={info.GlyphStyle} | Unknown={info.IsUnknownGamepad}");
         RefreshResolvedGlyphStyle(info.GlyphStyle);
         GamepadConnected?.Invoke(info);
     }
 
     private void OnBackendDeviceDisconnected(GamepadDeviceInfo info)
     {
+        PreviewConsoleLogger.Info($"Gamepad disconnected | Name={info.Name}");
         if (!_backend.HasConnectedDevices)
         {
             Dispatcher.UIThread.Post(() => _router.OnAllGamepadsDisconnected());

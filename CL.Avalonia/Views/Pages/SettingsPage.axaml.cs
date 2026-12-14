@@ -44,7 +44,16 @@ public partial class SettingsPage : UserControl
     public SettingsPage()
     {
         InitializeComponent();
+        AddHandler(GotFocusEvent, OnSettingControlGotFocus, RoutingStrategies.Bubble);
         Unloaded += OnSettingsPageUnloaded;
+    }
+
+    private static void OnSettingControlGotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        if (e.NavigationMethod is NavigationMethod.Directional or NavigationMethod.Tab && e.Source is Control ctrl)
+        {
+            ctrl.BringIntoView();
+        }
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
@@ -105,6 +114,11 @@ public partial class SettingsPage : UserControl
         Loc_Settings_BackupDesc.Text = LocalizationManager.GetString("Settings.BackupDesc", "Створює копію світу перед кожним запуском гри");
         Loc_Settings_BackupCountTitle.Text = LocalizationManager.GetString("Settings.BackupCountTitle", "Кількість копій");
         Loc_Settings_BackupCountDesc.Text = LocalizationManager.GetString("Settings.BackupCountDesc", "Максимальна кількість архівів. Старі будуть видалятися");
+
+        if (Loc_Settings_GroupStorage != null) Loc_Settings_GroupStorage.Text = LocalizationManager.GetString("Settings.GroupStorage", "Папки та бекапи");
+        if (Loc_Settings_GroupAppearance != null) Loc_Settings_GroupAppearance.Text = LocalizationManager.GetString("Settings.GroupAppearance", "Інтерфейс і мова");
+        if (Loc_Settings_GroupGamepad != null) Loc_Settings_GroupGamepad.Text = LocalizationManager.GetString("Settings.GroupGamepad", "Геймпад");
+        if (Loc_Settings_GroupCustomization != null) Loc_Settings_GroupCustomization.Text = LocalizationManager.GetString("Settings.GroupCustomization", "Персоналізація та модулі");
 
         Loc_Settings_TitleLauncher.Text = LocalizationManager.GetString("Settings.Launcher", "Запускач");
         LanguageTitleTXT.Text = LocalizationManager.GetString("Settings.LanguageTitle", "Мова інтерфейсу (Language)");
