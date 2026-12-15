@@ -19,9 +19,15 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     private readonly ScreenshotService _screenshotService;
     private bool _isInitialized;
 
+    public void ClearSelection()
+    {
+        IsPreviewOpen = false;
+        SelectedScreenshot = null;
+    }
+
     public void TrimMemory()
     {
-        SelectedScreenshot = null;
+        ClearSelection();
         IsActionPanelVisible = false;
     }
 
@@ -128,6 +134,7 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     {
         if (IsLoading) return;
         IsLoading = true;
+        ClearSelection();
 
         try
         {

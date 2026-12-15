@@ -119,6 +119,7 @@
                              BorderThickness="0"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              SelectionMode="Single"
+                             SelectedItem="{Binding SelectedScreenshot, Mode=TwoWay}"
                              DoubleTapped="ScreenshotsList_DoubleTapped"
                              SelectionChanged="ScreenshotsList_SelectionChanged">
                         <ListBox.ItemsPanel>
