@@ -331,4 +331,75 @@ public class GamepadDesktopEmulationTests
         Assert.Equal(105, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Left));
         Assert.Equal(106, WaylandPortalInputInjector.ToEvdevKeycode(VirtualKey.Right));
     }
+
+    [Fact]
+    public void PreviewConsoleLogger_WritesInfoWarnErrorToCustomLogFile()
+    {
+        string tempDir = Path.Combine(Path.GetTempPath(), $"cl-preview-log-{Guid.NewGuid():N}");
+        string tempLogPath = Path.Combine(tempDir, "logs", "preview-latest.log");
+
+        PreviewConsoleLogger.ResetForTesting();
+        try
+        {
+            PreviewConsoleLogger.Initialize(forceEnable: true, logFilePathOverride: tempLogPath);
+            PreviewConsoleLogger.Info("probe info line");
+            PreviewConsoleLogger.Warn("probe warn line");
+            PreviewConsoleLogger.Error("probe error line", new InvalidOperationException("boom"));
+
+            Assert.Equal(tempLogPath, PreviewConsoleLogger.LogFilePath);
+            PreviewConsoleLogger.ResetForTesting();
+
+            Assert.True(File.Exists(tempLogPath));
+            string content = File.ReadAllText(tempLogPath);
+            Assert.Contains("XDG_SESSION_TYPE=", content);
+            Assert.Contains("XDG_CURRENT_DESKTOP=", content);
+            Assert.Contains("[INFO] probe info line", content);
+            Assert.Contains("[WARN] probe warn line", content);
+            Assert.Contains("[ERROR] probe error line", content);
+            Assert.Contains("InvalidOperationException: boom", content);
+        }
+        finally
+        {
+            PreviewConsoleLogger.ResetForTesting();
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void LinuxInputHelpers_BuildUInputWheelEvents_EmitsRelWheelAndHiResBeforeSynReport()
+    {
+        Assert.Empty(LinuxInputHelpers.BuildUInputWheelEvents(0));
+
+        var scrollUp = LinuxInputHelpers.BuildUInputWheelEvents(1);
+        Assert.Equal(3, scrollUp.Length);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvRel, LinuxInputHelpers.RelWheel, 1), scrollUp[0]);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvRel, LinuxInputHelpers.RelWheelHiRes, 120), scrollUp[1]);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvSyn, LinuxInputHelpers.SynReport, 0), scrollUp[2]);
+
+        var scrollDown = LinuxInputHelpers.BuildUInputWheelEvents(-1);
+        Assert.Equal(3, scrollDown.Length);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvRel, LinuxInputHelpers.RelWheel, -1), scrollDown[0]);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvRel, LinuxInputHelpers.RelWheelHiRes, -120), scrollDown[1]);
+        Assert.Equal(new LinuxInputEvent(LinuxInputHelpers.EvSyn, LinuxInputHelpers.SynReport, 0), scrollDown[2]);
+
+        Assert.Equal(-1, LinuxInputHelpers.NormalizePortalDiscreteWheelStep(1));
+        Assert.Equal(1, LinuxInputHelpers.NormalizePortalDiscreteWheelStep(-1));
+        Assert.Equal(0, LinuxInputHelpers.NormalizePortalDiscreteWheelStep(0));
+    }
+
+    [Fact]
+    public void LinuxInputHelpers_FiltersZeroMouseDeltas_AndProtectsAgainstTriggerAxisLeak()
+    {
+        Assert.False(LinuxInputHelpers.ShouldSendRelativeMouseMove(0, 0));
+        Assert.True(LinuxInputHelpers.ShouldSendRelativeMouseMove(1, 0));
+        Assert.True(LinuxInputHelpers.ShouldSendRelativeMouseMove(0, -1));
+        Assert.True(LinuxInputHelpers.ShouldSendRelativeMouseMove(2, -3));
+
+        float[] evdevBaseline = { 0f, 0f, -1f, 0f, 0f, -1f };
+        var (rx, ry, lt, rt) = LinuxInputHelpers.ResolveRawJoystickRightStickAndTriggers(evdevBaseline, evdevBaseline);
+        Assert.Equal(0f, rx);
+        Assert.Equal(0f, ry);
+        Assert.Equal(0f, lt);
+        Assert.Equal(0f, rt);
+    }
 }

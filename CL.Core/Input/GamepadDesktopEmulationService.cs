@@ -107,6 +107,7 @@ public sealed class GamepadDesktopEmulationService : IDisposable
     public float LookSensitivity { get; set; } = 1.0f;
     public bool InvertLookY { get; set; }
     public bool IsEmulationActive { get; private set; }
+    public string ActiveInjectorName => _injector.InjectorName;
 
     public void WarmUp() => _injector.WarmUp();
 
@@ -282,6 +283,15 @@ public sealed class GamepadDesktopEmulationService : IDisposable
     {
         if (deltaSeconds <= 0) return;
 
+        if (!float.IsFinite(stickX) || !float.IsFinite(stickY))
+        {
+            _smoothedVelX = 0;
+            _smoothedVelY = 0;
+            _mouseRemainderX = 0f;
+            _mouseRemainderY = 0f;
+            return;
+        }
+
         double clampedDt = Math.Clamp(deltaSeconds, 0.001, 0.100);
         float magnitude = MathF.Sqrt(stickX * stickX + stickY * stickY);
         if (magnitude <= RightStickDeadzone)
@@ -314,7 +324,7 @@ public sealed class GamepadDesktopEmulationService : IDisposable
         int dx = (int)MathF.Truncate(_mouseRemainderX);
         int dy = (int)MathF.Truncate(_mouseRemainderY);
 
-        if (dx != 0 || dy != 0)
+        if (LinuxInputHelpers.ShouldSendRelativeMouseMove(dx, dy))
         {
             _mouseRemainderX -= dx;
             _mouseRemainderY -= dy;

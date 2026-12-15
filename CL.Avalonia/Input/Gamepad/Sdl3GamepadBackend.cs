@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using CL.Core.Input;
 using SDL3;
 
 namespace CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
@@ -34,6 +35,7 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
         public IntPtr Handle { get; }
         public bool IsRawJoystick { get; }
         public GamepadDeviceInfo Info { get; }
+        public float[]? InitialRawAxes { get; set; }
     }
 
     public bool IsInitialized { get; private set; }
@@ -273,12 +275,14 @@ public sealed class Sdl3GamepadBackend : IGamepadBackend
             rawAxes[i] = NormalizeAxis(SDL.GetJoystickAxis(entry.Handle, i));
         }
 
+        if (entry.InitialRawAxes == null && rawAxes.Length > 0)
+        {
+            entry.InitialRawAxes = (float[])rawAxes.Clone();
+        }
+
         float lx = numAxes > 0 ? rawAxes[0] : 0f;
         float ly = numAxes > 1 ? rawAxes[1] : 0f;
-        float rx = numAxes > 2 ? rawAxes[2] : 0f;
-        float ry = numAxes > 3 ? rawAxes[3] : 0f;
-        float lt = numAxes > 4 ? Math.Clamp((rawAxes[4] + 1f) * 0.5f, 0f, 1f) : 0f;
-        float rt = numAxes > 5 ? Math.Clamp((rawAxes[5] + 1f) * 0.5f, 0f, 1f) : 0f;
+        var (rx, ry, lt, rt) = LinuxInputHelpers.ResolveRawJoystickRightStickAndTriggers(rawAxes, entry.InitialRawAxes);
 
         return new GamepadRawInputState(
             isRawJoystick: true,

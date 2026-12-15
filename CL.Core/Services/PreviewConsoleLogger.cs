@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Reflection;
 using System.Text;
 
@@ -11,17 +12,36 @@ public static class PreviewConsoleLogger
     private static bool _initialized;
     private static bool _enabled;
     private static bool _traceAttached;
+    private static StreamWriter? _fileWriter;
 
     public static bool IsPreviewOrDebug { get; } = DetectPreviewOrDebug();
 
     public static bool IsEnabled => _enabled;
 
-    public static void Initialize(bool forceEnable = false)
+    public static string? LogFilePath { get; private set; }
+
+    public static string GetDefaultLogFilePath()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+        {
+            localAppData = Path.GetTempPath();
+        }
+
+        return Path.Combine(localAppData, "CL-Launcher", "logs", "preview-latest.log");
+    }
+
+    public static void Initialize(bool forceEnable = false, string? logFilePathOverride = null)
     {
         lock (Sync)
         {
             _enabled = _enabled || forceEnable || IsPreviewOrDebug;
-            if (!_enabled || _initialized)
+            if (!_enabled)
+            {
+                return;
+            }
+
+            if (_initialized && (string.IsNullOrWhiteSpace(logFilePathOverride) || string.Equals(LogFilePath, logFilePathOverride, StringComparison.Ordinal)))
             {
                 return;
             }
@@ -46,6 +66,33 @@ public static class PreviewConsoleLogger
             }
             catch
             {
+            }
+
+            try
+            {
+                string targetPath = string.IsNullOrWhiteSpace(logFilePathOverride)
+                    ? GetDefaultLogFilePath()
+                    : logFilePathOverride;
+
+                string? dir = Path.GetDirectoryName(targetPath);
+                if (!string.IsNullOrWhiteSpace(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
+                _fileWriter?.Dispose();
+                _fileWriter = null;
+
+                var stream = new FileStream(targetPath, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+                _fileWriter = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false))
+                {
+                    AutoFlush = true
+                };
+                LogFilePath = targetPath;
+            }
+            catch
+            {
+                _fileWriter = null;
             }
 
             if (!_traceAttached)
@@ -73,6 +120,30 @@ public static class PreviewConsoleLogger
                 {
                 }
             }
+        }
+
+        string sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? string.Empty;
+        string currentDesktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? string.Empty;
+        Info($"Session environment | XDG_SESSION_TYPE={sessionType} | XDG_CURRENT_DESKTOP={currentDesktop} | LogFile={LogFilePath ?? "none"}");
+    }
+
+    internal static void ResetForTesting()
+    {
+        lock (Sync)
+        {
+            try
+            {
+                _fileWriter?.Flush();
+                _fileWriter?.Dispose();
+            }
+            catch
+            {
+            }
+
+            _fileWriter = null;
+            LogFilePath = null;
+            _initialized = false;
+            _enabled = false;
         }
     }
 
@@ -105,6 +176,17 @@ public static class PreviewConsoleLogger
                 }
                 catch
                 {
+                }
+
+                if (_fileWriter != null)
+                {
+                    try
+                    {
+                        _fileWriter.WriteLine(formatted);
+                    }
+                    catch
+                    {
+                    }
                 }
             }
 

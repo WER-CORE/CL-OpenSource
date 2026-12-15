@@ -2,8 +2,81 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using CL.Core.Services;
 
 namespace CL.Core.Input;
+
+public readonly record struct LinuxInputEvent(ushort Type, ushort Code, int Value);
+
+public static class LinuxInputHelpers
+{
+    public const ushort EvSyn = 0x00;
+    public const ushort EvRel = 0x02;
+    public const ushort SynReport = 0x00;
+    public const ushort RelWheel = 0x08;
+    public const ushort RelWheelHiRes = 0x0b;
+    public const int WheelHiResStep = 120;
+
+    public static bool ShouldSendRelativeMouseMove(int dx, int dy) => dx != 0 || dy != 0;
+
+    public static int NormalizePortalDiscreteWheelStep(int delta) => delta == 0 ? 0 : -Math.Sign(delta);
+
+    public static LinuxInputEvent[] BuildUInputWheelEvents(int delta)
+    {
+        if (delta == 0)
+        {
+            return Array.Empty<LinuxInputEvent>();
+        }
+
+        int sign = Math.Sign(delta);
+        int steps = Math.Abs(delta);
+        var events = new LinuxInputEvent[steps * 3];
+        int idx = 0;
+
+        for (int i = 0; i < steps; i++)
+        {
+            events[idx++] = new LinuxInputEvent(EvRel, RelWheel, sign);
+            events[idx++] = new LinuxInputEvent(EvRel, RelWheelHiRes, sign * WheelHiResStep);
+            events[idx++] = new LinuxInputEvent(EvSyn, SynReport, 0);
+        }
+
+        return events;
+    }
+
+    public static (float RightX, float RightY, float LeftTrigger, float RightTrigger) ResolveRawJoystickRightStickAndTriggers(
+        float[] rawAxes,
+        float[]? baselineAxes)
+    {
+        int numAxes = rawAxes.Length;
+        if (numAxes >= 6 &&
+            baselineAxes != null &&
+            baselineAxes.Length >= 6 &&
+            baselineAxes[2] <= -0.85f &&
+            baselineAxes[5] <= -0.85f)
+        {
+            float evdevRx = rawAxes[3];
+            float evdevRy = rawAxes[4];
+            if (MathF.Abs(baselineAxes[3]) > 0.85f) evdevRx = 0f;
+            if (MathF.Abs(baselineAxes[4]) > 0.85f) evdevRy = 0f;
+
+            float evdevLt = Math.Clamp((rawAxes[2] + 1f) * 0.5f, 0f, 1f);
+            float evdevRt = Math.Clamp((rawAxes[5] + 1f) * 0.5f, 0f, 1f);
+            return (evdevRx, evdevRy, evdevLt, evdevRt);
+        }
+
+        float rx = numAxes > 2 ? rawAxes[2] : 0f;
+        float ry = numAxes > 3 ? rawAxes[3] : 0f;
+        if (baselineAxes != null)
+        {
+            if (numAxes > 2 && baselineAxes.Length > 2 && MathF.Abs(baselineAxes[2]) > 0.85f) rx = 0f;
+            if (numAxes > 3 && baselineAxes.Length > 3 && MathF.Abs(baselineAxes[3]) > 0.85f) ry = 0f;
+        }
+
+        float lt = numAxes > 4 ? Math.Clamp((rawAxes[4] + 1f) * 0.5f, 0f, 1f) : 0f;
+        float rt = numAxes > 5 ? Math.Clamp((rawAxes[5] + 1f) * 0.5f, 0f, 1f) : 0f;
+        return (rx, ry, lt, rt);
+    }
+}
 
 public static class PlatformInputInjectorFactory
 {
@@ -33,6 +106,8 @@ public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
     private readonly bool _preferPortal;
     private readonly WaylandPortalInputInjector? _portal;
     private readonly LinuxInputInjector _x11;
+    private bool _loggedSelection;
+    private bool _loggedFallback;
 
     public LinuxCompositeInputInjector()
     {
@@ -47,78 +122,70 @@ public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
         return File.Exists("/.flatpak-info") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
     }
 
+    public string InjectorName =>
+        (_portal?.IsAvailable == true)
+            ? _portal.InjectorName
+            : (_x11.IsAvailable ? _x11.InjectorName : "None");
+
     public bool IsAvailable => (_portal?.IsAvailable == true) || _x11.IsAvailable;
 
     public void WarmUp()
     {
         if (_preferPortal && _portal != null)
         {
+            PreviewConsoleLogger.Info("[Gamepad][Linux] Selecting WaylandPortal input injector");
             _portal.WarmUp();
+            if (!_portal.IsAvailable && _x11.IsAvailable)
+            {
+                PreviewConsoleLogger.Info("[Gamepad][Linux] X11/XTest is also available as fallback while WaylandPortal initializes");
+            }
             return;
         }
 
+        PreviewConsoleLogger.Info($"[Gamepad][Linux] Selecting {_x11.InjectorName} input injector (WaylandPortal not preferred)");
         _x11.WarmUp();
     }
 
-    public void KeyDown(VirtualKey key)
+    private IInputInjector ResolveActiveInjector()
     {
         if (_portal?.IsAvailable == true)
         {
-            _portal.KeyDown(key);
-            return;
+            if (!_loggedSelection)
+            {
+                _loggedSelection = true;
+                PreviewConsoleLogger.Info("[Gamepad][Linux] Active input injector: WaylandPortal");
+            }
+            return _portal;
         }
-        _x11.KeyDown(key);
+
+        if (_preferPortal && _portal != null && _x11.IsAvailable && !_loggedFallback)
+        {
+            _loggedFallback = true;
+            string reason = string.IsNullOrWhiteSpace(_portal.LastFailureReason)
+                ? "session unavailable or pending"
+                : _portal.LastFailureReason;
+            PreviewConsoleLogger.Warn($"[Gamepad][Linux] WaylandPortal unavailable ({reason}); falling back to {_x11.InjectorName}");
+        }
+        else if (!_loggedSelection && _x11.IsAvailable)
+        {
+            _loggedSelection = true;
+            PreviewConsoleLogger.Info($"[Gamepad][Linux] Active input injector: {_x11.InjectorName}");
+        }
+
+        return _x11;
     }
 
-    public void KeyUp(VirtualKey key)
-    {
-        if (_portal?.IsAvailable == true)
-        {
-            _portal.KeyUp(key);
-            return;
-        }
-        _x11.KeyUp(key);
-    }
+    public void KeyDown(VirtualKey key) => ResolveActiveInjector().KeyDown(key);
 
-    public void MouseMoveRelative(int dx, int dy)
-    {
-        if (_portal?.IsAvailable == true)
-        {
-            _portal.MouseMoveRelative(dx, dy);
-            return;
-        }
-        _x11.MouseMoveRelative(dx, dy);
-    }
+    public void KeyUp(VirtualKey key) => ResolveActiveInjector().KeyUp(key);
 
-    public void MouseDown(MouseButton button)
-    {
-        if (_portal?.IsAvailable == true)
-        {
-            _portal.MouseDown(button);
-            return;
-        }
-        _x11.MouseDown(button);
-    }
+    public void MouseMoveRelative(int dx, int dy) => ResolveActiveInjector().MouseMoveRelative(dx, dy);
 
-    public void MouseUp(MouseButton button)
-    {
-        if (_portal?.IsAvailable == true)
-        {
-            _portal.MouseUp(button);
-            return;
-        }
-        _x11.MouseUp(button);
-    }
+    public void MouseDown(MouseButton button) => ResolveActiveInjector().MouseDown(button);
 
-    public void MouseWheel(int delta)
-    {
-        if (_portal?.IsAvailable == true)
-        {
-            _portal.MouseWheel(delta);
-            return;
-        }
-        _x11.MouseWheel(delta);
-    }
+    public void MouseUp(MouseButton button) => ResolveActiveInjector().MouseUp(button);
+
+    public void MouseWheel(int delta) => ResolveActiveInjector().MouseWheel(delta);
 
     public void Dispose()
     {
@@ -157,6 +224,7 @@ public sealed class WindowsInputInjector : IInputInjector
     private const uint MAPVK_VK_TO_VSC = 0;
     private const int WHEEL_DELTA = 120;
 
+    public string InjectorName => "Windows";
     public bool IsAvailable => OperatingSystem.IsWindows();
 
     public void KeyDown(VirtualKey key) => SendKey(key, isKeyUp: false);
@@ -165,7 +233,7 @@ public sealed class WindowsInputInjector : IInputInjector
 
     public void MouseMoveRelative(int dx, int dy)
     {
-        if (!IsAvailable || (dx == 0 && dy == 0)) return;
+        if (!IsAvailable || !LinuxInputHelpers.ShouldSendRelativeMouseMove(dx, dy)) return;
         SendMouse(dx, dy, 0, MOUSEEVENTF_MOVE);
     }
 
@@ -332,12 +400,14 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
     private IntPtr _display;
     private bool _available;
     private bool _disposed;
+    private bool _loggedUnavailable;
 
     public LinuxInputInjector()
     {
         EnsureDisplayInitialized();
     }
 
+    public string InjectorName => "X11";
     public bool IsAvailable => EnsureDisplayInitialized();
 
     private bool EnsureDisplayInitialized()
@@ -353,10 +423,21 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
             {
                 return true;
             }
+
+            if (!_loggedUnavailable)
+            {
+                _loggedUnavailable = true;
+                PreviewConsoleLogger.Warn("[Gamepad][X11] Unable to open X11 display or XTest extension unavailable");
+            }
         }
         catch (Exception ex)
         {
             Debug.WriteLine($"[Gamepad][LinuxInput] X11/XTest unavailable: {ex.Message}");
+            if (!_loggedUnavailable)
+            {
+                _loggedUnavailable = true;
+                PreviewConsoleLogger.Warn($"[Gamepad][X11] X11/XTest unavailable: {ex.Message}");
+            }
             if (_display != IntPtr.Zero)
             {
                 try { XCloseDisplay(_display); } catch { }
@@ -384,21 +465,15 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
 
         _display = candidate;
         _available = true;
+        _loggedUnavailable = false;
+        string resolvedDisplay = displayName ?? Environment.GetEnvironmentVariable("DISPLAY") ?? "default";
+        PreviewConsoleLogger.Info($"[Gamepad][X11] Initialized X11/XTest display '{resolvedDisplay}'");
         return true;
     }
 
     public void WarmUp()
     {
-        if (!EnsureDisplayInitialized()) return;
-        try
-        {
-            XTestFakeRelativeMotionEvent(_display, 0, 0, 0);
-            XFlush(_display);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[Gamepad][LinuxInput] WarmUp failed: {ex.Message}");
-        }
+        EnsureDisplayInitialized();
     }
 
     public void KeyDown(VirtualKey key) => SendKey(key, true);
@@ -407,19 +482,10 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
 
     public void MouseMoveRelative(int dx, int dy)
     {
-        if (!EnsureDisplayInitialized() || (dx == 0 && dy == 0)) return;
+        if (!LinuxInputHelpers.ShouldSendRelativeMouseMove(dx, dy) || !EnsureDisplayInitialized()) return;
         try
         {
-            IntPtr root = XDefaultRootWindow(_display);
-            if (root != IntPtr.Zero &&
-                XQueryPointer(_display, root, out _, out _, out int currentX, out int currentY, out _, out _, out _) != 0)
-            {
-                XTestFakeMotionEvent(_display, -1, currentX + dx, currentY + dy, 0);
-            }
-            else
-            {
-                XTestFakeRelativeMotionEvent(_display, dx, dy, 0);
-            }
+            XTestFakeRelativeMotionEvent(_display, dx, dy, 0);
             XFlush(_display);
         }
         catch (Exception ex)
@@ -530,39 +596,22 @@ public sealed class LinuxInputInjector : IInputInjector, IDisposable
     [DllImport("libX11.so.6")]
     private static extern uint XKeysymToKeycode(IntPtr display, ulong keysym);
 
-    [DllImport("libX11.so.6")]
-    private static extern IntPtr XDefaultRootWindow(IntPtr display);
-
-    [DllImport("libX11.so.6")]
-    private static extern int XQueryPointer(
-        IntPtr display,
-        IntPtr w,
-        out IntPtr rootReturn,
-        out IntPtr childReturn,
-        out int rootXReturn,
-        out int rootYReturn,
-        out int winXReturn,
-        out int winYReturn,
-        out uint maskReturn);
-
     [DllImport("libXtst.so.6")]
     private static extern int XTestQueryExtension(IntPtr display, out int eventBase, out int errorBase, out int major, out int minor);
 
     [DllImport("libXtst.so.6")]
-    private static extern int XTestFakeMotionEvent(IntPtr display, int screenNumber, int x, int y, ulong delay);
+    private static extern int XTestFakeKeyEvent(IntPtr display, uint keycode, int isPress, nuint delay);
 
     [DllImport("libXtst.so.6")]
-    private static extern int XTestFakeKeyEvent(IntPtr display, uint keycode, int isPress, ulong delay);
+    private static extern int XTestFakeButtonEvent(IntPtr display, uint button, int isPress, nuint delay);
 
     [DllImport("libXtst.so.6")]
-    private static extern int XTestFakeButtonEvent(IntPtr display, uint button, int isPress, ulong delay);
-
-    [DllImport("libXtst.so.6")]
-    private static extern int XTestFakeRelativeMotionEvent(IntPtr display, int x, int y, ulong delay);
+    private static extern int XTestFakeRelativeMotionEvent(IntPtr display, int x, int y, nuint delay);
 }
 
 public sealed class MacInputInjector : IInputInjector
 {
+    public string InjectorName => "macOS";
     private const uint kCGHIDEventTap = 0;
     private const uint kCGEventLeftMouseDown = 1;
     private const uint kCGEventLeftMouseUp = 2;

@@ -27,6 +27,8 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
     private volatile bool _isAvailable;
     private volatile bool _disposed;
 
+    public string InjectorName => "WaylandPortal";
+    public string? LastFailureReason { get; private set; }
     public bool IsAvailable => _isAvailable && !_disposed && !string.IsNullOrEmpty(_sessionHandle);
 
     public void WarmUp()
@@ -55,7 +57,7 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
 
     public void MoveMouseRelative(int dx, int dy)
     {
-        if (!IsAvailable || (dx == 0 && dy == 0)) return;
+        if (!IsAvailable || !LinuxInputHelpers.ShouldSendRelativeMouseMove(dx, dy)) return;
         var connection = _connection;
         var sessionHandle = _sessionHandle;
         if (connection == null || string.IsNullOrEmpty(sessionHandle)) return;
@@ -125,25 +127,33 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
         var sessionHandle = _sessionHandle;
         if (connection == null || string.IsNullOrEmpty(sessionHandle)) return;
 
-        try
+        int stepDirection = LinuxInputHelpers.NormalizePortalDiscreteWheelStep(delta);
+        if (stepDirection == 0) return;
+
+        int steps = Math.Abs(delta);
+        for (int i = 0; i < steps; i++)
         {
-            var writer = connection.GetMessageWriter();
-            writer.WriteMethodCallHeader(
-                destination: PortalBusName,
-                path: PortalObjectPath,
-                @interface: RemoteDesktopInterface,
-                signature: "oa{sv}ui",
-                member: "NotifyPointerAxisDiscrete");
-            writer.WriteObjectPath(sessionHandle);
-            writer.WriteDictionary(new Dictionary<string, VariantValue>());
-            writer.WriteUInt32(0u);
-            writer.WriteInt32(-delta);
-            var msg = writer.CreateMessage();
-            _ = SendFireAndForgetAsync(connection, msg);
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[Gamepad][WaylandPortal] NotifyPointerAxisDiscrete failed: {ex.Message}");
+            try
+            {
+                var writer = connection.GetMessageWriter();
+                writer.WriteMethodCallHeader(
+                    destination: PortalBusName,
+                    path: PortalObjectPath,
+                    @interface: RemoteDesktopInterface,
+                    signature: "oa{sv}ui",
+                    member: "NotifyPointerAxisDiscrete");
+                writer.WriteObjectPath(sessionHandle);
+                writer.WriteDictionary(new Dictionary<string, VariantValue>());
+                writer.WriteUInt32(0u);
+                writer.WriteInt32(stepDirection);
+                var msg = writer.CreateMessage();
+                _ = SendFireAndForgetAsync(connection, msg);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[Gamepad][WaylandPortal] NotifyPointerAxisDiscrete failed: {ex.Message}");
+                break;
+            }
         }
     }
 
@@ -196,7 +206,12 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
         try
         {
             string? address = DBusAddress.Session;
-            if (string.IsNullOrEmpty(address)) return;
+            if (string.IsNullOrEmpty(address))
+            {
+                LastFailureReason = "D-Bus session address is unavailable";
+                PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] {LastFailureReason}");
+                return;
+            }
 
             var connection = new DBusConnection(address);
             await connection.ConnectAsync().ConfigureAwait(false);
@@ -229,11 +244,18 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
 
             if (createCode != 0 || !createResults.TryGetValue("session_handle", out var handleValue))
             {
+                LastFailureReason = $"CreateSession failed with code {createCode}";
+                PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] {LastFailureReason}");
                 return;
             }
 
             string sessionHandle = handleValue.GetString();
-            if (string.IsNullOrEmpty(sessionHandle)) return;
+            if (string.IsNullOrEmpty(sessionHandle))
+            {
+                LastFailureReason = "CreateSession returned empty session_handle";
+                PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] {LastFailureReason}");
+                return;
+            }
 
             var selectOptions = new Dictionary<string, VariantValue>
             {
@@ -260,6 +282,8 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
 
             if (selectCode != 0)
             {
+                LastFailureReason = $"SelectDevices failed with code {selectCode}";
+                PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] {LastFailureReason}");
                 return;
             }
 
@@ -278,6 +302,8 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
 
             if (startCode != 0)
             {
+                LastFailureReason = $"Start failed or denied with code {startCode}";
+                PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] {LastFailureReason}");
                 return;
             }
 
@@ -292,12 +318,15 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
                 }
             }
 
+            LastFailureReason = null;
             _sessionHandle = sessionHandle;
             _isAvailable = true;
+            PreviewConsoleLogger.Info("[Gamepad][WaylandPortal] RemoteDesktop session initialized");
         }
         catch (Exception ex)
         {
-            Debug.WriteLine($"[Gamepad][WaylandPortal] Session initialization failed: {ex.Message}");
+            LastFailureReason = ex.Message;
+            PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] Session initialization failed: {ex.Message}");
             _isAvailable = false;
         }
     }

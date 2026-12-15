@@ -28,6 +28,7 @@ public enum MouseButton
 public interface IInputInjector
 {
     bool IsAvailable { get; }
+    string InjectorName => GetType().Name;
     void WarmUp() { }
     void KeyDown(VirtualKey key);
     void KeyUp(VirtualKey key);

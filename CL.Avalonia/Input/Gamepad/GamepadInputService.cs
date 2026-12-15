@@ -130,7 +130,7 @@ public sealed class GamepadInputService : IDisposable
             {
                 _warmedUpForProcessId = gameProcess.Id;
                 PreviewConsoleLogger.Info(
-                    $"Gamepad emulation warmup | PID={gameProcess.Id} | Version={GameLaunchService.ActiveMinecraftVersion} | Loader={GameLaunchService.ActiveLoaderType} | Mode={_emulationService.Mode}");
+                    $"Gamepad emulation warmup | PID={gameProcess.Id} | Version={GameLaunchService.ActiveMinecraftVersion} | Loader={GameLaunchService.ActiveLoaderType} | Mode={_emulationService.Mode} | Injector={_emulationService.ActiveInjectorName}");
                 _emulationService.WarmUp();
             }
         }
