@@ -566,4 +566,135 @@ public class ModsAndModpacksStabilityTests
         Assert.Equal("Vanilla", afterVanilla.LoaderType);
         Assert.Equal(string.Empty, afterVanilla.LoaderVersion);
     }
+
+    [Fact]
+    public void ModpackService_VisualCustomizationFields_RoundTripAndRemapCorrectly()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string packDir = Path.Combine(scope.LauncherDir, "CLModpack", "CustomLookPack");
+        Directory.CreateDirectory(packDir);
+        string bannerFile = Path.Combine(packDir, "banner.png");
+        File.WriteAllBytes(bannerFile, new byte[] { 137, 80, 78, 71 });
+
+        var service = CreateModpackService();
+        service.AddModpack(new InstalledModpack
+        {
+            Name = "CustomLookPack",
+            TypeSite = "Custom",
+            MinecraftVersion = "1.21.1",
+            LoaderType = "Fabric",
+            LoaderVersion = "0.16.5",
+            Path = packDir,
+            PathJson = string.Empty,
+            UrlImage = string.Empty,
+            AccentColor = "#10B981",
+            BadgeText = "RPG",
+            BannerPath = "banner.png",
+            Description = "Cozy survival pack"
+        });
+
+        var loaded = Assert.Single(service.LoadInstalledModpacks(), p => p.Name == "CustomLookPack");
+        Assert.Equal("#10B981", loaded.AccentColor);
+        Assert.Equal("RPG", loaded.BadgeText);
+        Assert.Equal(Path.GetFullPath(bannerFile), loaded.BannerPath);
+        Assert.Equal("Cozy survival pack", loaded.Description);
+
+        string newLauncherDir = Path.Combine(scope.RootDir, "moved-launcher");
+        string movedPackDir = Path.Combine(newLauncherDir, "CLModpack", "CustomLookPack");
+        Directory.CreateDirectory(movedPackDir);
+        string movedBannerFile = Path.Combine(movedPackDir, "banner.png");
+        File.Copy(bannerFile, movedBannerFile, true);
+
+        ModpackService.RemapModpackPaths(scope.LauncherDir, newLauncherDir);
+        var afterRemap = Assert.Single(service.LoadInstalledModpacks(), p => p.Name == "CustomLookPack");
+        Assert.Equal(movedPackDir, afterRemap.Path);
+        Assert.Equal(movedBannerFile, afterRemap.BannerPath);
+
+        Assert.True(ModpackService.UpdateModpackProperty("CustomLookPack", nameof(InstalledModpack.AccentColor), null));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomLookPack", nameof(InstalledModpack.BadgeText), null));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomLookPack", nameof(InstalledModpack.BannerPath), null));
+        Assert.True(ModpackService.UpdateModpackProperty("CustomLookPack", nameof(InstalledModpack.Description), null));
+
+        var afterClear = Assert.Single(service.LoadInstalledModpacks(), p => p.Name == "CustomLookPack");
+        Assert.Null(afterClear.AccentColor);
+        Assert.Null(afterClear.BadgeText);
+        Assert.Null(afterClear.BannerPath);
+        Assert.Null(afterClear.Description);
+
+        var manifest = new CustomModpackManifest
+        {
+            Name = "CustomLookPack",
+            Minecraft = "1.21.1",
+            Loader = "Fabric",
+            LoaderVersion = "0.16.5",
+            AccentColor = "#3B82F6",
+            BadgeText = "Tech",
+            BannerPath = "banner.png",
+            Description = "Exported note"
+        };
+
+        var roundTripped = JsonConvert.DeserializeObject<CustomModpackManifest>(JsonConvert.SerializeObject(manifest));
+        Assert.NotNull(roundTripped);
+        Assert.Equal("#3B82F6", roundTripped!.AccentColor);
+        Assert.Equal("Tech", roundTripped.BadgeText);
+        Assert.Equal("banner.png", roundTripped.BannerPath);
+        Assert.Equal("Exported note", roundTripped.Description);
+    }
+
+    [Fact]
+    public void ModpackService_LegacyManifestsWithoutVisualCustomization_LoadWithNullDefaults()
+    {
+        using var scope = new IsolatedTestScope();
+
+        string packDir = Path.Combine(scope.LauncherDir, "CLModpack", "LegacyVisualPack");
+        Directory.CreateDirectory(packDir);
+
+        string legacyInstalledJson = $$"""
+        [
+          {
+            "Name": "LegacyVisualPack",
+            "TypeSite": "Custom",
+            "MinecraftVersion": "1.20.1",
+            "LoaderType": "Forge",
+            "LoaderVersion": "47.3.0",
+            "Path": {{JsonConvert.SerializeObject(packDir)}},
+            "PathJson": "",
+            "UrlImage": "",
+            "OPack": 4096,
+            "JavaPath": "C:/Java/bin/javaw.exe"
+          }
+        ]
+        """;
+        File.WriteAllText(scope.InstalledJsonPath, legacyInstalledJson, new UTF8Encoding(false));
+
+        var loaded = Assert.Single(CreateModpackService().LoadInstalledModpacks(), p => p.Name == "LegacyVisualPack");
+        Assert.Equal("Forge", loaded.LoaderType);
+        Assert.Equal("1.20.1", loaded.MinecraftVersion);
+        Assert.Equal("C:/Java/bin/javaw.exe", loaded.JavaPath);
+        Assert.Null(loaded.AccentColor);
+        Assert.Null(loaded.BadgeText);
+        Assert.Null(loaded.BannerPath);
+        Assert.Null(loaded.Description);
+
+        const string legacyManifestJson = """
+        {
+          "Name": "LegacyVisualPack",
+          "Author": "Player",
+          "Version": "1.0.0",
+          "Minecraft": "1.20.1",
+          "Loader": "Forge",
+          "LoaderVersion": "47.3.0",
+          "HasCustomIcon": false,
+          "Files": []
+        }
+        """;
+        var manifest = JsonConvert.DeserializeObject<CustomModpackManifest>(legacyManifestJson);
+        Assert.NotNull(manifest);
+        Assert.Equal("LegacyVisualPack", manifest!.Name);
+        Assert.Null(manifest.AccentColor);
+        Assert.Null(manifest.BadgeText);
+        Assert.Null(manifest.BannerPath);
+        Assert.Null(manifest.Description);
+    }
 }

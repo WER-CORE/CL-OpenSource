@@ -41,6 +41,10 @@ namespace CL.Core.Services
         public bool EnterInServer { get; set; } = false;
         public string ServerIP { get; set; } = "IP Сервера";
         public string JavaPath { get; set; } = string.Empty;
+        public string? AccentColor { get; set; }
+        public string? BadgeText { get; set; }
+        public string? BannerPath { get; set; }
+        public string? Description { get; set; }
     }
 
     public static class ModpackPaths
@@ -346,6 +350,13 @@ namespace CL.Core.Services
                         pack.UrlImage = updatedUrlImage;
                         hasChanges = true;
                     }
+                    if (!string.IsNullOrEmpty(pack.BannerPath) &&
+                        !pack.BannerPath.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                        TryReplacePathPrefix(pack.BannerPath, normalizedOld, normalizedNew, out string updatedBannerPath))
+                    {
+                        pack.BannerPath = updatedBannerPath;
+                        hasChanges = true;
+                    }
                 }
 
                 if (hasChanges)
@@ -518,11 +529,24 @@ namespace CL.Core.Services
                 Height = ReadInt(obj, "Height", 600, minValue: 240),
                 EnterInServer = ReadBool(obj, "EnterInServer", false),
                 ServerIP = ReadString(obj, "ServerIP", "IP Сервера"),
-                JavaPath = ReadString(obj, "JavaPath", string.Empty)
+                JavaPath = ReadString(obj, "JavaPath", string.Empty),
+                AccentColor = ReadNullableString(obj, "AccentColor"),
+                BadgeText = ReadNullableString(obj, "BadgeText"),
+                BannerPath = ReadNullableString(obj, "BannerPath"),
+                Description = ReadNullableString(obj, "Description")
             };
 
             NormalizeSingleModpack(pack, launcherRoot);
             return pack;
+        }
+
+        private static string? ReadNullableString(JObject obj, string propertyName)
+        {
+            JToken? token = obj.GetValue(propertyName, StringComparison.OrdinalIgnoreCase);
+            if (token == null || token.Type == JTokenType.Null) return null;
+
+            string? value = token.Type == JTokenType.String ? token.Value<string>() : token.ToString();
+            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
 
         private static string ReadString(JObject obj, string propertyName, string defaultValue)
@@ -581,6 +605,10 @@ namespace CL.Core.Services
             pack.UrlImage ??= string.Empty;
             pack.ServerIP ??= "IP Сервера";
             pack.JavaPath ??= string.Empty;
+            pack.AccentColor = string.IsNullOrWhiteSpace(pack.AccentColor) ? null : pack.AccentColor.Trim();
+            pack.BadgeText = string.IsNullOrWhiteSpace(pack.BadgeText) ? null : pack.BadgeText.Trim();
+            pack.BannerPath = string.IsNullOrWhiteSpace(pack.BannerPath) ? null : pack.BannerPath.Trim();
+            pack.Description = string.IsNullOrWhiteSpace(pack.Description) ? null : pack.Description.Trim();
 
             if (!string.IsNullOrWhiteSpace(launcherRoot))
             {
@@ -596,6 +624,19 @@ namespace CL.Core.Services
                     {
                         pack.Path = defaultDir;
                     }
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(pack.BannerPath) &&
+                !pack.BannerPath.StartsWith("http", StringComparison.OrdinalIgnoreCase) &&
+                !Path.IsPathRooted(pack.BannerPath))
+            {
+                string? baseDir = !string.IsNullOrWhiteSpace(pack.Path)
+                    ? pack.Path
+                    : (!string.IsNullOrWhiteSpace(launcherRoot) ? launcherRoot : null);
+                if (!string.IsNullOrWhiteSpace(baseDir))
+                {
+                    pack.BannerPath = Path.GetFullPath(Path.Combine(baseDir, pack.BannerPath));
                 }
             }
 
@@ -706,6 +747,7 @@ namespace CL.Core.Services
                 {
                     var obj = JObject.Parse(File.ReadAllText(customJson, Encoding.UTF8));
                     string name = ReadString(obj, "Name", folderName).Trim();
+                    string? manifestBanner = ReadNullableString(obj, "BannerPath");
                     return new InstalledModpack
                     {
                         Name = string.IsNullOrWhiteSpace(name) ? folderName : name,
@@ -715,7 +757,11 @@ namespace CL.Core.Services
                         LoaderVersion = ReadString(obj, "LoaderVersion", string.Empty),
                         Path = folderPath,
                         PathJson = customJson,
-                        UrlImage = FindIconInFolderStatic(folderPath)
+                        UrlImage = FindIconInFolderStatic(folderPath),
+                        AccentColor = ReadNullableString(obj, "AccentColor"),
+                        BadgeText = ReadNullableString(obj, "BadgeText"),
+                        BannerPath = ResolveLocalBannerPath(folderPath, manifestBanner),
+                        Description = ReadNullableString(obj, "Description")
                     };
                 }
                 catch (Exception ex)
@@ -730,7 +776,8 @@ namespace CL.Core.Services
                         LoaderVersion = string.Empty,
                         Path = folderPath,
                         PathJson = customJson,
-                        UrlImage = FindIconInFolderStatic(folderPath)
+                        UrlImage = FindIconInFolderStatic(folderPath),
+                        BannerPath = ResolveLocalBannerPath(folderPath, null)
                     };
                 }
             }
@@ -754,7 +801,8 @@ namespace CL.Core.Services
                         LoaderVersion = loaderVersion ?? string.Empty,
                         Path = folderPath,
                         PathJson = modrinthJson,
-                        UrlImage = FindIconInFolderStatic(folderPath)
+                        UrlImage = FindIconInFolderStatic(folderPath),
+                        BannerPath = ResolveLocalBannerPath(folderPath, null)
                     };
                 }
                 catch (Exception ex)
@@ -782,7 +830,8 @@ namespace CL.Core.Services
                         LoaderVersion = loaderVersion ?? string.Empty,
                         Path = folderPath,
                         PathJson = cfJson,
-                        UrlImage = FindIconInFolderStatic(folderPath)
+                        UrlImage = FindIconInFolderStatic(folderPath),
+                        BannerPath = ResolveLocalBannerPath(folderPath, null)
                     };
                 }
                 catch (Exception ex)
@@ -803,8 +852,62 @@ namespace CL.Core.Services
                 LoaderVersion = string.Empty,
                 Path = folderPath,
                 PathJson = string.Empty,
-                UrlImage = FindIconInFolderStatic(folderPath)
+                UrlImage = FindIconInFolderStatic(folderPath),
+                BannerPath = ResolveLocalBannerPath(folderPath, null)
             };
+        }
+
+        private static readonly string[] BannerFileNames =
+        {
+            "banner.png", "banner.jpg", "banner.jpeg", "banner.webp"
+        };
+
+        public static string? ResolveLocalBannerPath(string? folderPath, string? manifestBannerPath)
+        {
+            if (!string.IsNullOrWhiteSpace(manifestBannerPath))
+            {
+                string trimmed = manifestBannerPath.Trim();
+                if (trimmed.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    return trimmed;
+                }
+
+                if (Path.IsPathRooted(trimmed) && File.Exists(trimmed))
+                {
+                    return trimmed;
+                }
+
+                if (!string.IsNullOrWhiteSpace(folderPath))
+                {
+                    string candidate = Path.Combine(folderPath, trimmed);
+                    if (File.Exists(candidate))
+                    {
+                        return candidate;
+                    }
+
+                    string fileOnly = Path.Combine(folderPath, Path.GetFileName(trimmed));
+                    if (File.Exists(fileOnly))
+                    {
+                        return fileOnly;
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(folderPath) || !Directory.Exists(folderPath))
+            {
+                return null;
+            }
+
+            foreach (string bannerFileName in BannerFileNames)
+            {
+                string candidate = Path.Combine(folderPath, bannerFileName);
+                if (File.Exists(candidate))
+                {
+                    return candidate;
+                }
+            }
+
+            return null;
         }
 
         private static readonly string[] OrphanGameSubfolders =
@@ -2311,7 +2414,11 @@ namespace CL.Core.Services
                         LoaderVersion = manifest.LoaderVersion ?? "Unknown",
                         Path = extractPath,
                         PathJson = customPath,
-                        UrlImage = finalIconUrl
+                        UrlImage = finalIconUrl,
+                        AccentColor = string.IsNullOrWhiteSpace(manifest.AccentColor) ? null : manifest.AccentColor.Trim(),
+                        BadgeText = string.IsNullOrWhiteSpace(manifest.BadgeText) ? null : manifest.BadgeText.Trim(),
+                        BannerPath = ResolveLocalBannerPath(extractPath, manifest.BannerPath),
+                        Description = string.IsNullOrWhiteSpace(manifest.Description) ? null : manifest.Description.Trim()
                     };
                 }
                 else
@@ -2331,7 +2438,11 @@ namespace CL.Core.Services
                         LoaderVersion = "Unknown",
                         Path = extractPath,
                         PathJson = customPath,
-                        UrlImage = finalIconUrl
+                        UrlImage = finalIconUrl,
+                        AccentColor = string.IsNullOrWhiteSpace(manifest?.AccentColor) ? null : manifest?.AccentColor?.Trim(),
+                        BadgeText = string.IsNullOrWhiteSpace(manifest?.BadgeText) ? null : manifest?.BadgeText?.Trim(),
+                        BannerPath = ResolveLocalBannerPath(extractPath, manifest?.BannerPath),
+                        Description = string.IsNullOrWhiteSpace(manifest?.Description) ? null : manifest?.Description?.Trim()
                     };
                 }
             }

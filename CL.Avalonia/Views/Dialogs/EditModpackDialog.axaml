@@ -369,18 +369,130 @@
 
                             <StackPanel Spacing="5" Margin="0,0,0,10">
                                 <TextBlock Text="{Binding CustomizationSectionTitle}" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource MainForegroundBrush}" Margin="5,0,0,0" />
-                                <Border CornerRadius="8" Background="{DynamicResource MainBackgroundBrushServer}" Padding="10">
-                                    <Grid Height="40" ColumnDefinitions="*,Auto">
-                                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                            <Border Width="24" Height="24" CornerRadius="4" Background="#20FFFFFF" ClipToBounds="True">
-                                                <Image Source="{Binding ModpackIcon}" Stretch="UniformToFill" />
-                                            </Border>
-                                            <TextBlock Text="{Binding ModpackIconTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                <Border CornerRadius="8" Background="{DynamicResource MainBackgroundBrushServer}" Padding="12">
+                                    <StackPanel Spacing="8">
+                                        <Grid MinHeight="40" ColumnDefinitions="*,Auto">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <Border Width="28" Height="28" CornerRadius="6"
+                                                        Background="{DynamicResource MainBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        ClipToBounds="True">
+                                                    <Image Source="{Binding ModpackIcon}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <TextBlock Text="{Binding ModpackIconTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Command="{Binding ChangeIconCommand}" Content="{Binding ChangeIconBtnText}"
+                                                    Background="{DynamicResource MainBackgroundButton}" Foreground="{DynamicResource MainForegroundBrush}"
+                                                    BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                                                    Height="30" Padding="15,0" CornerRadius="6" Cursor="Hand" />
+                                        </Grid>
+
+                                        <Separator Background="{DynamicResource SubtleBorderBrush}" />
+
+                                        <Grid MinHeight="40" ColumnDefinitions="*,Auto">
+                                            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                                                <Border Width="56" Height="28" CornerRadius="6"
+                                                        Background="{DynamicResource MainBackgroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        ClipToBounds="True">
+                                                    <Image Source="{Binding ModpackBanner}" Stretch="UniformToFill" />
+                                                </Border>
+                                                <TextBlock Text="{Binding ModpackBannerTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <Button Command="{Binding ResetBannerCommand}"
+                                                        Content="{Binding ResetBannerBtnText}"
+                                                        IsVisible="{Binding HasCustomBanner}"
+                                                        Background="{DynamicResource MainBackgroundButton}"
+                                                        Foreground="{DynamicResource MainForegroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        Height="30" Padding="12,0" CornerRadius="6" Cursor="Hand" />
+                                                <Button Command="{Binding ChangeBannerCommand}"
+                                                        Content="{Binding ChangeBannerBtnText}"
+                                                        Background="{DynamicResource MainBackgroundButton}"
+                                                        Foreground="{DynamicResource MainForegroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        Height="30" Padding="15,0" CornerRadius="6" Cursor="Hand" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Separator Background="{DynamicResource SubtleBorderBrush}" />
+
+                                        <Grid MinHeight="40" ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding AccentColorTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                                <ItemsControl ItemsSource="{Binding AccentPresets}">
+                                                    <ItemsControl.ItemsPanel>
+                                                        <ItemsPanelTemplate>
+                                                            <StackPanel Orientation="Horizontal" Spacing="6" />
+                                                        </ItemsPanelTemplate>
+                                                    </ItemsControl.ItemsPanel>
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate x:DataType="vm:AccentColorPresetItem">
+                                                            <Button Width="26" Height="26"
+                                                                    Padding="0"
+                                                                    CornerRadius="13"
+                                                                    Background="{Binding SwatchBrush}"
+                                                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                                    BorderThickness="1"
+                                                                    Cursor="Hand"
+                                                                    Command="{Binding SelectCommand}"
+                                                                    CommandParameter="{Binding Hex}">
+                                                                <fluentIcons:SymbolIcon Symbol="Checkmark"
+                                                                                        FontSize="12"
+                                                                                        Foreground="{DynamicResource MainForegroundBrush}"
+                                                                                        IsVisible="{Binding IsSelected}" />
+                                                            </Button>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Button Command="{Binding ClearAccentColorCommand}"
+                                                        Content="{Binding ClearAccentBtnText}"
+                                                        IsEnabled="{Binding HasCustomAccent}"
+                                                        Background="{DynamicResource MainBackgroundButton}"
+                                                        Foreground="{DynamicResource MainForegroundBrush}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        Height="28" Padding="10,0" CornerRadius="6" Cursor="Hand" />
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Separator Background="{DynamicResource SubtleBorderBrush}" />
+
+                                        <Grid MinHeight="40" ColumnDefinitions="*,Auto">
+                                            <TextBlock Grid.Column="0" Text="{Binding BadgeTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                            <TextBox Grid.Column="1"
+                                                     Text="{Binding BadgeText, Mode=TwoWay}"
+                                                     PlaceholderText="{Binding BadgePlaceholder}"
+                                                     MaxLength="24"
+                                                     Width="210"
+                                                     Background="{DynamicResource InputBackgroundBrush}"
+                                                     Foreground="{DynamicResource MainForegroundBrush}"
+                                                     BorderBrush="{DynamicResource InputBorderBrush}"
+                                                     BorderThickness="1"
+                                                     CornerRadius="6"
+                                                     Padding="10,6" />
+                                        </Grid>
+
+                                        <Separator Background="{DynamicResource SubtleBorderBrush}" />
+
+                                        <StackPanel Spacing="6">
+                                            <TextBlock Text="{Binding DescriptionTitle}" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
+                                            <TextBox Text="{Binding CustomDescription, Mode=TwoWay}"
+                                                     PlaceholderText="{Binding DescriptionPlaceholder}"
+                                                     MaxLength="140"
+                                                     Background="{DynamicResource InputBackgroundBrush}"
+                                                     Foreground="{DynamicResource MainForegroundBrush}"
+                                                     BorderBrush="{DynamicResource InputBorderBrush}"
+                                                     BorderThickness="1"
+                                                     CornerRadius="6"
+                                                     Padding="10,6" />
                                         </StackPanel>
-                                        <Button Grid.Column="1" Command="{Binding ChangeIconCommand}" Content="{Binding ChangeIconBtnText}"
-                                                Background="{DynamicResource MainBackgroundButton}" Foreground="{DynamicResource MainForegroundBrush}"
-                                                Height="30" Padding="15,0" CornerRadius="6" Cursor="Hand" />
-                                    </Grid>
+                                    </StackPanel>
                                 </Border>
                             </StackPanel>
 

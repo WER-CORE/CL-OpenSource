@@ -1,3 +1,4 @@
+using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using CL.Core.Models;
@@ -26,8 +27,34 @@ using CmlLib.Core;
 
 namespace CL_CLegendary_Launcher_.Avalonia.ViewModels.Dialogs;
 
+public partial class AccentColorPresetItem : ObservableObject
+{
+    public string Hex { get; }
+    public IBrush SwatchBrush { get; }
+    public IRelayCommand<string?> SelectCommand { get; }
+
+    [ObservableProperty] private bool _isSelected;
+
+    public AccentColorPresetItem(string hex, IBrush swatchBrush, IRelayCommand<string?> selectCommand, bool isSelected = false)
+    {
+        Hex = hex;
+        SwatchBrush = swatchBrush;
+        SelectCommand = selectCommand;
+        _isSelected = isSelected;
+    }
+}
+
 public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 {
+    private static readonly string[] DefaultAccentHexPresets =
+    {
+        "#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4"
+    };
+
+    private static readonly string[] BannerExtensions =
+    {
+        ".png", ".jpg", ".jpeg", ".webp"
+    };
     private readonly IDialogService _dialogService;
     private readonly ModpackService _modpackService;
     private ModpackInfo _modpack = null!;
@@ -64,6 +91,14 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _enterInServer;
     [ObservableProperty] private string _serverIp = string.Empty;
     [ObservableProperty] private Bitmap? _modpackIcon;
+    [ObservableProperty] private Bitmap? _modpackBanner;
+    [ObservableProperty] private bool _hasCustomBanner;
+    [ObservableProperty] private string _badgeText = string.Empty;
+    [ObservableProperty] private string _customDescription = string.Empty;
+    [ObservableProperty] private string? _selectedAccentColor;
+    [ObservableProperty] private bool _hasCustomAccent;
+
+    public ObservableCollection<AccentColorPresetItem> AccentPresets { get; } = new();
 
     public ObservableCollection<string> AvailableLoaders { get; } = new()
     { "Vanilla", "Forge", "Fabric", BabricService.Name, "Quilt", "NeoForge", "Optifine", "LiteLoader" };
@@ -104,6 +139,15 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _customizationSectionTitle = string.Empty;
     [ObservableProperty] private string _modpackIconTitle = string.Empty;
     [ObservableProperty] private string _changeIconBtnText = string.Empty;
+    [ObservableProperty] private string _modpackBannerTitle = string.Empty;
+    [ObservableProperty] private string _changeBannerBtnText = string.Empty;
+    [ObservableProperty] private string _resetBannerBtnText = string.Empty;
+    [ObservableProperty] private string _accentColorTitle = string.Empty;
+    [ObservableProperty] private string _clearAccentBtnText = string.Empty;
+    [ObservableProperty] private string _badgeTitle = string.Empty;
+    [ObservableProperty] private string _badgePlaceholder = string.Empty;
+    [ObservableProperty] private string _descriptionTitle = string.Empty;
+    [ObservableProperty] private string _descriptionPlaceholder = string.Empty;
     [ObservableProperty] private string _browseBtnText = string.Empty;
     [ObservableProperty] private string _javaPlaceholderText = string.Empty;
     [ObservableProperty] private string _resetJavaTooltip = string.Empty;
@@ -112,8 +156,21 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     {
         _dialogService = dialogService;
         _modpackService = modpackService;
+        InitializeAccentPresets();
         ApplyLocalization();
         SettingsPageViewModel.LanguageConfigurationChanged += OnLanguageChanged;
+    }
+
+    private void InitializeAccentPresets()
+    {
+        AccentPresets.Clear();
+        foreach (string hex in DefaultAccentHexPresets)
+        {
+            if (Color.TryParse(hex, out Color color))
+            {
+                AccentPresets.Add(new AccentColorPresetItem(hex, new SolidColorBrush(color), SelectAccentColorCommand));
+            }
+        }
     }
 
     private void OnLanguageChanged() => Dispatcher.UIThread.Post(ApplyLocalization);
@@ -152,6 +209,15 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         CustomizationSectionTitle = LocalizationManager.GetString("Modpacks.ModpackCustomizationTitle", "Кастомізація");
         ModpackIconTitle = LocalizationManager.GetString("Modpacks.ModpackIcon", "Іконка збірки");
         ChangeIconBtnText = LocalizationManager.GetString("Modpacks.ModpackChangeBtn", "Змінити...");
+        ModpackBannerTitle = LocalizationManager.GetString("Modpacks.ModpackBanner", "Фоновий банер");
+        ChangeBannerBtnText = LocalizationManager.GetString("Modpacks.ChangeBannerBtn", "Обрати");
+        ResetBannerBtnText = LocalizationManager.GetString("Modpacks.ResetBannerBtn", "Скинути");
+        AccentColorTitle = LocalizationManager.GetString("Modpacks.AccentColorTitle", "Акцентний колір");
+        ClearAccentBtnText = LocalizationManager.GetString("Modpacks.ClearAccentBtn", "Авто");
+        BadgeTitle = LocalizationManager.GetString("Modpacks.BadgeTitle", "Короткий тег");
+        BadgePlaceholder = LocalizationManager.GetString("Modpacks.BadgePlaceholder", "Напр.: RPG, Tech, v1.2");
+        DescriptionTitle = LocalizationManager.GetString("Modpacks.DescriptionTitle", "Опис / нотатка");
+        DescriptionPlaceholder = LocalizationManager.GetString("Modpacks.DescriptionPlaceholder", "Короткий опис або нотатка для збірки...");
         BrowseBtnText = LocalizationManager.GetString("Modpacks.ModpackBrowseJavaBtn", LocalizationManager.GetString("Modpacks.ModpackBrowseBtn", "Огляд"));
         JavaPlaceholderText = LocalizationManager.GetString("Modpacks.JavaAutoPlaceholder", "Автоматичний пошук Java (за замовчуванням)");
         ResetJavaTooltip = LocalizationManager.GetString("Modpacks.ResetJavaTooltip", "Скинути до авто-пошуку");
@@ -203,9 +269,13 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             WindowHeight = modpack.Height > 0 ? modpack.Height : 600;
             EnterInServer = modpack.EnterInServer;
             ServerIp = modpack.ServerIP ?? "";
+            BadgeText = modpack.BadgeText ?? string.Empty;
+            CustomDescription = modpack.Description ?? string.Empty;
+            UpdateAccentSelectionState(modpack.AccentColor);
 
             CheckIsVanilla();
             LoadIcon();
+            _ = LoadBannerAsync();
         }
         finally
         {
@@ -499,10 +569,14 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         Height = _modpack.Height,
         EnterInServer = _modpack.EnterInServer,
         ServerIP = _modpack.ServerIP,
-        JavaPath = _modpack.JavaPath
+        JavaPath = _modpack.JavaPath,
+        AccentColor = _modpack.AccentColor,
+        BadgeText = _modpack.BadgeText,
+        BannerPath = _modpack.BannerPath,
+        Description = _modpack.Description
     };
 
-    private void SaveProperty(string propName, object value, bool bypassInitializing = false)
+    private void SaveProperty(string propName, object? value, bool bypassInitializing = false)
     {
         if ((!bypassInitializing && _isInitializing) || _modpack == null) return;
         try
@@ -510,7 +584,11 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
             if (!ModpackService.UpdateModpackProperty(_modpack.Name, propName, value, BuildFallbackModpack())) return;
 
             var localProp = typeof(ModpackInfo).GetProperty(propName);
-            localProp?.SetValue(_modpack, Convert.ChangeType(value, localProp.PropertyType));
+            if (localProp != null)
+            {
+                object? converted = value == null ? null : Convert.ChangeType(value, localProp.PropertyType);
+                localProp.SetValue(_modpack, converted);
+            }
         }
         catch { }
     }
@@ -655,6 +733,138 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     {
         if (_isInitializing) return;
         SaveProperty(nameof(InstalledModpack.ServerIP), value ?? string.Empty);
+    }
+
+    partial void OnBadgeTextChanged(string value)
+    {
+        if (_isInitializing) return;
+        SaveProperty(nameof(InstalledModpack.BadgeText), string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    partial void OnCustomDescriptionChanged(string value)
+    {
+        if (_isInitializing) return;
+        SaveProperty(nameof(InstalledModpack.Description), string.IsNullOrWhiteSpace(value) ? null : value.Trim());
+    }
+
+    private void UpdateAccentSelectionState(string? hex)
+    {
+        string? normalized = string.IsNullOrWhiteSpace(hex) ? null : hex.Trim();
+        SelectedAccentColor = normalized;
+        HasCustomAccent = normalized != null;
+
+        foreach (var preset in AccentPresets)
+        {
+            preset.IsSelected = normalized != null && string.Equals(preset.Hex, normalized, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private async Task LoadBannerAsync()
+    {
+        if (_modpack == null)
+        {
+            ModpackBanner = null;
+            HasCustomBanner = false;
+            return;
+        }
+
+        string? bannerPath = ModpackService.ResolveLocalBannerPath(_modpack.Path, _modpack.BannerPath);
+        if (string.IsNullOrWhiteSpace(bannerPath))
+        {
+            ModpackBanner = null;
+            HasCustomBanner = false;
+            return;
+        }
+
+        var bitmap = await AvaloniaImageHelper.LoadOptimizedImageAsync(bannerPath, 320);
+        ModpackBanner = bitmap;
+        HasCustomBanner = bitmap != null;
+    }
+
+    [RelayCommand]
+    private void SelectAccentColor(string? hex)
+    {
+        UpdateAccentSelectionState(hex);
+        SaveProperty(nameof(InstalledModpack.AccentColor), SelectedAccentColor, bypassInitializing: true);
+    }
+
+    [RelayCommand]
+    private void ClearAccentColor()
+    {
+        SelectAccentColor(null);
+    }
+
+    [RelayCommand]
+    private async Task ChangeBanner()
+    {
+        if (_modpack == null || string.IsNullOrWhiteSpace(_modpack.Path)) return;
+
+        var filters = new[]
+        {
+            new AppFileTypeFilter("Images", new[] { "*.png", "*.jpg", "*.jpeg", "*.webp" })
+        };
+        string? sourcePath = await AppFileDialogService.Current.PickFileAsync(null, ModpackBannerTitle, filters);
+        if (string.IsNullOrWhiteSpace(sourcePath)) return;
+
+        if (!File.Exists(sourcePath))
+        {
+            _dialogService.ShowMessage(
+                LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
+                LocalizationManager.GetString("Dialogs.Error", "Помилка"),
+                MascotEmotion.Sad);
+            return;
+        }
+
+        Directory.CreateDirectory(_modpack.Path);
+        string ext = Path.GetExtension(sourcePath);
+        if (string.IsNullOrWhiteSpace(ext) || !BannerExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+        {
+            ext = ".png";
+        }
+        else
+        {
+            ext = ext.ToLowerInvariant();
+        }
+
+        string targetPath = Path.Combine(_modpack.Path, $"banner{ext}");
+        RemoveLocalBannerFilesExcept(targetPath);
+        File.Copy(sourcePath, targetPath, true);
+        SaveProperty(nameof(InstalledModpack.BannerPath), targetPath, bypassInitializing: true);
+
+        AvaloniaImageHelper.ClearCache();
+        await LoadBannerAsync();
+    }
+
+    [RelayCommand]
+    private void ResetBanner()
+    {
+        if (_modpack == null) return;
+
+        RemoveLocalBannerFilesExcept(null);
+        ModpackBanner = null;
+        HasCustomBanner = false;
+        SaveProperty(nameof(InstalledModpack.BannerPath), null, bypassInitializing: true);
+    }
+
+    private void RemoveLocalBannerFilesExcept(string? keepPath)
+    {
+        if (_modpack == null || string.IsNullOrWhiteSpace(_modpack.Path) || !Directory.Exists(_modpack.Path))
+        {
+            return;
+        }
+
+        foreach (string ext in BannerExtensions)
+        {
+            string candidate = Path.Combine(_modpack.Path, $"banner{ext}");
+            if (!string.Equals(candidate, keepPath, StringComparison.OrdinalIgnoreCase) && File.Exists(candidate))
+            {
+                try
+                {
+                    File.Delete(candidate);
+                }
+                catch { }
+            }
+        }
     }
 
     private async Task LoadLoaderVersionsAsync(
@@ -878,6 +1088,8 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         SettingsPageViewModel.LanguageConfigurationChanged -= OnLanguageChanged;
         CloseAction = null;
         ModpackIcon = null;
+        ModpackBanner = null;
+        AccentPresets.Clear();
         ItemsList.Clear();
     }
 }

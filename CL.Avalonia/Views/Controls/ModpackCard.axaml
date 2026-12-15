@@ -11,61 +11,105 @@
         <Border x:Name="MainBordr" BorderThickness="1"
                 BorderBrush="{DynamicResource SubtleBorderBrush}"
                 Background="{DynamicResource MainBackgroundBrushServer}"
-                CornerRadius="15">
+                CornerRadius="15"
+                ClipToBounds="True">
 
-            <Grid Margin="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
-                    <ColumnDefinition Width="*"/>
-                </Grid.ColumnDefinitions>
+            <Grid>
+                <Panel IsVisible="{Binding HasBanner}" IsHitTestVisible="False">
+                    <Image Source="{Binding BannerImage}" Stretch="UniformToFill" Opacity="0.34" />
+                    <Border Background="{DynamicResource MainBackgroundBrushServer}" Opacity="0.68" />
+                </Panel>
 
-                <Border Grid.Column="0" x:Name="BGIconModPack"
-                        BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
-                        Width="90" Height="90"
-                        VerticalAlignment="Center"
-                        Background="{DynamicResource MainBackgroundBrush}"
-                        CornerRadius="8" ClipToBounds="True">
-                    <Image x:Name="IconModPack" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="LowQuality" Source="{Binding Icon}"/>
-                </Border>
+                <Border Width="4"
+                        HorizontalAlignment="Left"
+                        VerticalAlignment="Stretch"
+                        Background="{Binding AccentBrush}"
+                        IsVisible="{Binding HasCustomAccent}"
+                        IsHitTestVisible="False" />
 
-                <Grid Grid.Column="1" Margin="15,0,0,0" RowDefinitions="Auto,*,Auto">
-                    <TextBlock Grid.Row="0" x:Name="NameModPack" Text="{Binding Name}"
-                               Foreground="{DynamicResource MainForegroundBrush}"
-                               FontSize="18" FontWeight="Bold"
-                               TextTrimming="CharacterEllipsis"/>
+                <Grid Margin="14,12,12,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
 
-                    <TextBlock Grid.Row="1" x:Name="DescriptionModPack"
-                               Text="{Binding Description}"
-                               Foreground="{DynamicResource MutedForegroundBrush}"
-                               FontSize="12"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                               Margin="0,5,0,8"/>
+                    <Border Grid.Column="0" x:Name="BGIconModPack"
+                            BorderBrush="{DynamicResource SubtleBorderBrush}" BorderThickness="1"
+                            Width="90" Height="90"
+                            VerticalAlignment="Center"
+                            Background="{DynamicResource MainBackgroundBrush}"
+                            CornerRadius="8" ClipToBounds="True">
+                        <Image x:Name="IconModPack" Stretch="UniformToFill" RenderOptions.BitmapInterpolationMode="LowQuality" Source="{Binding Icon}"/>
+                    </Border>
 
-                    <StackPanel Grid.Row="2"
-                                Orientation="Horizontal"
-                                HorizontalAlignment="Right" VerticalAlignment="Bottom">
-
-                        <Button x:Name="BorderSetting" BorderThickness="1"
-                                BorderBrush="{DynamicResource SubtleBorderBrush}"
-                                Height="28" MinWidth="113" Padding="10,0" Margin="0,0,10,0"
-                                CornerRadius="8" Background="{DynamicResource MainBackgroundButton}"
-                                Cursor="Hand" Command="{Binding ToggleSettingsCommand}">
-                            <TextBlock x:Name="TxtSetting" Text="Налаштування"
+                    <Grid Grid.Column="1" Margin="15,0,0,0" RowDefinitions="Auto,*,Auto">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                            <TextBlock Grid.Column="0" x:Name="NameModPack" Text="{Binding Name}"
                                        Foreground="{DynamicResource MainForegroundBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontSize="12"/>
-                        </Button>
+                                       FontSize="18" FontWeight="Bold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
 
-                        <Button x:Name="BorderPlay" BorderThickness="0"
-                                Height="28" MinWidth="108" Padding="12,0"
-                                CornerRadius="8" Background="{DynamicResource MainBackgroundProgressBar}"
-                                Cursor="Hand" Command="{Binding PlayCommand}">
-                            <TextBlock x:Name="TxtPlay" Text="Грати"
-                                       Foreground="White"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       FontSize="12" FontWeight="Bold"/>
-                        </Button>
-                    </StackPanel>
+                            <Border Grid.Column="1"
+                                    IsVisible="{Binding HasBadge}"
+                                    Margin="8,0,0,0"
+                                    CornerRadius="6"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    VerticalAlignment="Center"
+                                    ClipToBounds="True">
+                                <Panel>
+                                    <Border Background="{Binding BadgeBackgroundBrush}" IsVisible="{Binding HasCustomAccent}" />
+                                    <TextBlock Text="{Binding BadgeText}"
+                                               Foreground="{DynamicResource MainForegroundBrush}"
+                                               FontSize="11" FontWeight="SemiBold"
+                                               Padding="8,2" />
+                                </Panel>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Margin="0,5,0,8" Spacing="3">
+                            <TextBlock x:Name="DescriptionModPack"
+                                       Text="{Binding Description}"
+                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                       FontSize="12"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding UserDescription}"
+                                       IsVisible="{Binding HasUserDescription}"
+                                       Foreground="{DynamicResource MainForegroundBrush}"
+                                       Opacity="0.86"
+                                       FontSize="12"
+                                       MaxLines="2"
+                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom">
+
+                            <Button x:Name="BorderSetting" BorderThickness="1"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    Height="28" MinWidth="113" Padding="10,0" Margin="0,0,10,0"
+                                    CornerRadius="8" Background="{DynamicResource MainBackgroundButton}"
+                                    Cursor="Hand" Command="{Binding ToggleSettingsCommand}">
+                                <TextBlock x:Name="TxtSetting" Text="Налаштування"
+                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           FontSize="12"/>
+                            </Button>
+
+                            <Button x:Name="BorderPlay" BorderThickness="0"
+                                    Height="28" MinWidth="108" Padding="12,0"
+                                    CornerRadius="8" Background="{DynamicResource MainBackgroundProgressBar}"
+                                    Cursor="Hand" Command="{Binding PlayCommand}">
+                                <TextBlock x:Name="TxtPlay" Text="Грати"
+                                           Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           FontSize="12" FontWeight="Bold"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </Grid>
         </Border>

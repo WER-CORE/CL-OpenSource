@@ -23,5 +23,9 @@ namespace CL.Core.Models
         public bool EnterInServer { get; set; } = false;
         public string ServerIP { get; set; } = "Назва сервера";
         public string JavaPath { get; set; } = string.Empty;
+        public string? AccentColor { get; set; }
+        public string? BadgeText { get; set; }
+        public string? BannerPath { get; set; }
+        public string? Description { get; set; }
     }
 }

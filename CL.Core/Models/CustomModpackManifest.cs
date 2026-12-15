@@ -16,6 +16,10 @@ namespace CL.Core.Models
         public string Loader { get; set; } = string.Empty;
         public string LoaderVersion { get; set; } = string.Empty;
         public bool HasCustomIcon { get; set; }
+        public string? AccentColor { get; set; }
+        public string? BadgeText { get; set; }
+        public string? BannerPath { get; set; }
+        public string? Description { get; set; }
         public List<ModInfo> Files { get; set; } = new List<ModInfo>();
     }
 }
