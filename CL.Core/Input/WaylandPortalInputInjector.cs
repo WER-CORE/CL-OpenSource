@@ -25,10 +25,13 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
     private string? _sessionHandle;
     private int _warmUpStarted;
     private volatile bool _isAvailable;
+    private volatile bool _initializationCompleted;
     private volatile bool _disposed;
 
     public string InjectorName => "WaylandPortal";
     public string? LastFailureReason { get; private set; }
+    public bool IsInitializing => _warmUpStarted != 0 && !_isAvailable && !_initializationCompleted && !_disposed;
+    public bool HasFailed => _initializationCompleted && !_isAvailable;
     public bool IsAvailable => _isAvailable && !_disposed && !string.IsNullOrEmpty(_sessionHandle);
 
     public void WarmUp()
@@ -328,6 +331,10 @@ public sealed class WaylandPortalInputInjector : IInputInjector, IDisposable
             LastFailureReason = ex.Message;
             PreviewConsoleLogger.Warn($"[Gamepad][WaylandPortal] Session initialization failed: {ex.Message}");
             _isAvailable = false;
+        }
+        finally
+        {
+            _initializationCompleted = true;
         }
     }
 

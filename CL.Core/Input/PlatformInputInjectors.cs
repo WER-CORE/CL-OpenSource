@@ -103,9 +103,11 @@ public static class PlatformInputInjectorFactory
 
 public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
 {
+    private static readonly NoOpInputInjector PendingNoOp = new();
+
     private readonly bool _preferPortal;
     private readonly WaylandPortalInputInjector? _portal;
-    private readonly LinuxInputInjector _x11;
+    private LinuxInputInjector? _x11;
     private bool _loggedSelection;
     private bool _loggedFallback;
 
@@ -113,66 +115,149 @@ public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
     {
         _preferPortal = ShouldPreferWaylandPortal();
         _portal = _preferPortal ? new WaylandPortalInputInjector() : null;
-        _x11 = new LinuxInputInjector();
+        if (!_preferPortal)
+        {
+            _x11 = new LinuxInputInjector();
+        }
     }
 
     public static bool ShouldPreferWaylandPortal()
     {
-        if (!OperatingSystem.IsLinux()) return false;
-        return File.Exists("/.flatpak-info") || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"));
+        return ShouldPreferWaylandPortal(
+            OperatingSystem.IsLinux(),
+            File.Exists("/.flatpak-info"),
+            Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"),
+            Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"),
+            Environment.GetEnvironmentVariable("FLATPAK_ID"));
     }
 
-    public string InjectorName =>
-        (_portal?.IsAvailable == true)
-            ? _portal.InjectorName
-            : (_x11.IsAvailable ? _x11.InjectorName : "None");
+    public static bool ShouldPreferWaylandPortal(
+        bool isLinux,
+        bool isFlatpak,
+        string? xdgSessionType,
+        string? waylandDisplay,
+        string? flatpakId = null)
+    {
+        if (!isLinux) return false;
+        return isFlatpak ||
+               !string.IsNullOrWhiteSpace(flatpakId) ||
+               string.Equals(xdgSessionType?.Trim(), "wayland", StringComparison.OrdinalIgnoreCase) ||
+               !string.IsNullOrWhiteSpace(waylandDisplay);
+    }
 
-    public bool IsAvailable => (_portal?.IsAvailable == true) || _x11.IsAvailable;
+    public static string[] ResolvePreferredInjectorOrder(
+        bool isLinux,
+        bool isFlatpak,
+        string? xdgSessionType,
+        string? waylandDisplay,
+        string? x11Display,
+        string? flatpakId = null)
+    {
+        if (!isLinux)
+        {
+            return Array.Empty<string>();
+        }
+
+        if (ShouldPreferWaylandPortal(isLinux, isFlatpak, xdgSessionType, waylandDisplay, flatpakId))
+        {
+            return !string.IsNullOrWhiteSpace(x11Display)
+                ? new[] { "WaylandPortal", "X11" }
+                : new[] { "WaylandPortal" };
+        }
+
+        return new[] { "X11" };
+    }
+
+    private LinuxInputInjector GetOrCreateX11() => _x11 ??= new LinuxInputInjector();
+
+    public string InjectorName
+    {
+        get
+        {
+            if (_preferPortal && _portal != null)
+            {
+                if (_portal.IsAvailable || !_portal.HasFailed)
+                {
+                    return _portal.InjectorName;
+                }
+
+                LinuxInputInjector x11Fallback = GetOrCreateX11();
+                return x11Fallback.IsAvailable ? x11Fallback.InjectorName : "None";
+            }
+
+            LinuxInputInjector x11 = GetOrCreateX11();
+            return x11.IsAvailable ? x11.InjectorName : "None";
+        }
+    }
+
+    public bool IsAvailable
+    {
+        get
+        {
+            if (_preferPortal && _portal != null)
+            {
+                return _portal.IsAvailable || (_portal.HasFailed && GetOrCreateX11().IsAvailable);
+            }
+
+            return GetOrCreateX11().IsAvailable;
+        }
+    }
 
     public void WarmUp()
     {
         if (_preferPortal && _portal != null)
         {
-            PreviewConsoleLogger.Info("[Gamepad][Linux] Selecting WaylandPortal input injector");
+            PreviewConsoleLogger.Info("[Gamepad][Linux] Selecting WaylandPortal input injector (Wayland/Flatpak session)");
             _portal.WarmUp();
-            if (!_portal.IsAvailable && _x11.IsAvailable)
-            {
-                PreviewConsoleLogger.Info("[Gamepad][Linux] X11/XTest is also available as fallback while WaylandPortal initializes");
-            }
             return;
         }
 
-        PreviewConsoleLogger.Info($"[Gamepad][Linux] Selecting {_x11.InjectorName} input injector (WaylandPortal not preferred)");
-        _x11.WarmUp();
+        LinuxInputInjector x11 = GetOrCreateX11();
+        PreviewConsoleLogger.Info($"[Gamepad][Linux] Selecting {x11.InjectorName} input injector (WaylandPortal not preferred)");
+        x11.WarmUp();
     }
 
     private IInputInjector ResolveActiveInjector()
     {
-        if (_portal?.IsAvailable == true)
+        if (_preferPortal && _portal != null)
         {
-            if (!_loggedSelection)
+            if (_portal.IsAvailable)
             {
-                _loggedSelection = true;
-                PreviewConsoleLogger.Info("[Gamepad][Linux] Active input injector: WaylandPortal");
+                if (!_loggedSelection)
+                {
+                    _loggedSelection = true;
+                    PreviewConsoleLogger.Info("[Gamepad][Linux] Active input injector: WaylandPortal");
+                }
+                return _portal;
             }
-            return _portal;
+
+            if (!_portal.HasFailed)
+            {
+                _portal.WarmUp();
+                return PendingNoOp;
+            }
+
+            LinuxInputInjector x11Fallback = GetOrCreateX11();
+            if (!_loggedFallback)
+            {
+                _loggedFallback = true;
+                string reason = string.IsNullOrWhiteSpace(_portal.LastFailureReason)
+                    ? "session initialization failed"
+                    : _portal.LastFailureReason;
+                PreviewConsoleLogger.Warn($"[Gamepad][Linux] WaylandPortal unavailable ({reason}); falling back to {(x11Fallback.IsAvailable ? x11Fallback.InjectorName : "None")}");
+            }
+
+            return x11Fallback.IsAvailable ? x11Fallback : PendingNoOp;
         }
 
-        if (_preferPortal && _portal != null && _x11.IsAvailable && !_loggedFallback)
-        {
-            _loggedFallback = true;
-            string reason = string.IsNullOrWhiteSpace(_portal.LastFailureReason)
-                ? "session unavailable or pending"
-                : _portal.LastFailureReason;
-            PreviewConsoleLogger.Warn($"[Gamepad][Linux] WaylandPortal unavailable ({reason}); falling back to {_x11.InjectorName}");
-        }
-        else if (!_loggedSelection && _x11.IsAvailable)
+        LinuxInputInjector x11 = GetOrCreateX11();
+        if (!_loggedSelection && x11.IsAvailable)
         {
             _loggedSelection = true;
-            PreviewConsoleLogger.Info($"[Gamepad][Linux] Active input injector: {_x11.InjectorName}");
+            PreviewConsoleLogger.Info($"[Gamepad][Linux] Active input injector: {x11.InjectorName}");
         }
 
-        return _x11;
+        return x11;
     }
 
     public void KeyDown(VirtualKey key) => ResolveActiveInjector().KeyDown(key);
@@ -190,7 +275,7 @@ public sealed class LinuxCompositeInputInjector : IInputInjector, IDisposable
     public void Dispose()
     {
         _portal?.Dispose();
-        _x11.Dispose();
+        _x11?.Dispose();
     }
 }
 

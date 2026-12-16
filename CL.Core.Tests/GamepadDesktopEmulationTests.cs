@@ -402,4 +402,75 @@ public class GamepadDesktopEmulationTests
         Assert.Equal(0f, lt);
         Assert.Equal(0f, rt);
     }
+
+    [Fact]
+    public void PreviewConsoleLogger_ActivatesViaClLogEnvVarAndCliFlag()
+    {
+        Assert.Equal("CL_LOG", PreviewConsoleLogger.ResolveActivationSource(false, false, "1", Array.Empty<string>()));
+        Assert.Equal("CL_LOG", PreviewConsoleLogger.ResolveActivationSource(false, false, "true", Array.Empty<string>()));
+        Assert.Equal("--log", PreviewConsoleLogger.ResolveActivationSource(false, false, null, new[] { "CL.Avalonia", "--log" }));
+        Assert.Null(PreviewConsoleLogger.ResolveActivationSource(false, false, null, Array.Empty<string>()));
+        Assert.Equal("Preview/Debug", PreviewConsoleLogger.ResolveActivationSource(false, true, null, Array.Empty<string>()));
+
+        string? prevClLog = Environment.GetEnvironmentVariable("CL_LOG");
+        string tempDir = Path.Combine(Path.GetTempPath(), $"cl-log-env-{Guid.NewGuid():N}");
+        string tempLogPath = Path.Combine(tempDir, "preview-latest.log");
+
+        PreviewConsoleLogger.ResetForTesting();
+        try
+        {
+            Environment.SetEnvironmentVariable("CL_LOG", "1");
+            PreviewConsoleLogger.Initialize(forceEnable: false, logFilePathOverride: tempLogPath);
+            PreviewConsoleLogger.Info("cl_log probe line");
+            Assert.True(PreviewConsoleLogger.IsEnabled);
+
+            PreviewConsoleLogger.ResetForTesting();
+            string content = File.ReadAllText(tempLogPath);
+            Assert.Contains("Activation=", content);
+            Assert.Contains("APPIMAGE=", content);
+            Assert.Contains("[INFO] cl_log probe line", content);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("CL_LOG", prevClLog);
+            PreviewConsoleLogger.ResetForTesting();
+            try { Directory.Delete(tempDir, true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void LinuxCompositeInputInjector_PrioritizesWaylandPortalOverX11_ForAppImageOnKdeWayland()
+    {
+        Assert.True(LinuxCompositeInputInjector.ShouldPreferWaylandPortal(
+            isLinux: true,
+            isFlatpak: false,
+            xdgSessionType: "wayland",
+            waylandDisplay: "wayland-0",
+            flatpakId: null));
+
+        Assert.True(LinuxCompositeInputInjector.ShouldPreferWaylandPortal(
+            isLinux: true,
+            isFlatpak: false,
+            xdgSessionType: "wayland",
+            waylandDisplay: null,
+            flatpakId: null));
+
+        string[] kdeAppImageOrder = LinuxCompositeInputInjector.ResolvePreferredInjectorOrder(
+            isLinux: true,
+            isFlatpak: false,
+            xdgSessionType: "wayland",
+            waylandDisplay: "wayland-0",
+            x11Display: ":0",
+            flatpakId: null);
+        Assert.Equal(new[] { "WaylandPortal", "X11" }, kdeAppImageOrder);
+
+        string[] x11OnlyOrder = LinuxCompositeInputInjector.ResolvePreferredInjectorOrder(
+            isLinux: true,
+            isFlatpak: false,
+            xdgSessionType: "x11",
+            waylandDisplay: null,
+            x11Display: ":0",
+            flatpakId: null);
+        Assert.Equal(new[] { "X11" }, x11OnlyOrder);
+    }
 }

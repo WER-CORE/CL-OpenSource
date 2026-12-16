@@ -62,9 +62,10 @@ namespace CL_CLegendary_Launcher_.Avalonia
                 string display = Environment.GetEnvironmentVariable("DISPLAY") ?? string.Empty;
                 string sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? string.Empty;
                 string currentDesktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? string.Empty;
+                string appImage = Environment.GetEnvironmentVariable("APPIMAGE") ?? string.Empty;
                 bool isFlatpak = File.Exists("/.flatpak-info");
                 PreviewConsoleLogger.Info(
-                    $"Linux environment | WAYLAND_DISPLAY={wayland} | DISPLAY={display} | XDG_SESSION_TYPE={sessionType} | XDG_CURRENT_DESKTOP={currentDesktop} | Flatpak={isFlatpak}");
+                    $"Linux environment | Activation={PreviewConsoleLogger.ActivationSource ?? "none"} | WAYLAND_DISPLAY={wayland} | DISPLAY={display} | XDG_SESSION_TYPE={sessionType} | XDG_CURRENT_DESKTOP={currentDesktop} | APPIMAGE={appImage} | Flatpak={isFlatpak}");
 
                 try
                 {

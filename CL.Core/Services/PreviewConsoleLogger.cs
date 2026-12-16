@@ -20,6 +20,55 @@ public static class PreviewConsoleLogger
 
     public static string? LogFilePath { get; private set; }
 
+    public static string? ActivationSource { get; private set; }
+
+    public static string? ResolveActivationSource(
+        bool forceEnable,
+        bool isPreviewOrDebug,
+        string? clLogEnv,
+        string[]? commandLineArgs)
+    {
+        if (forceEnable || isPreviewOrDebug)
+        {
+            return "Preview/Debug";
+        }
+
+        if (!string.IsNullOrWhiteSpace(clLogEnv))
+        {
+            string trimmed = clLogEnv.Trim();
+            if (string.Equals(trimmed, "1", StringComparison.Ordinal) ||
+                string.Equals(trimmed, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return "CL_LOG";
+            }
+        }
+
+        if (commandLineArgs != null)
+        {
+            for (int i = 0; i < commandLineArgs.Length; i++)
+            {
+                if (string.Equals(commandLineArgs[i]?.Trim(), "--log", StringComparison.OrdinalIgnoreCase))
+                {
+                    return "--log";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static string[] SafeGetCommandLineArgs()
+    {
+        try
+        {
+            return Environment.GetCommandLineArgs();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
     public static string GetDefaultLogFilePath()
     {
         string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -33,13 +82,21 @@ public static class PreviewConsoleLogger
 
     public static void Initialize(bool forceEnable = false, string? logFilePathOverride = null)
     {
+        string? activationSource = ResolveActivationSource(
+            forceEnable,
+            IsPreviewOrDebug,
+            Environment.GetEnvironmentVariable("CL_LOG"),
+            SafeGetCommandLineArgs());
+
         lock (Sync)
         {
-            _enabled = _enabled || forceEnable || IsPreviewOrDebug;
+            _enabled = _enabled || activationSource != null;
             if (!_enabled)
             {
                 return;
             }
+
+            ActivationSource ??= activationSource;
 
             if (_initialized && (string.IsNullOrWhiteSpace(logFilePathOverride) || string.Equals(LogFilePath, logFilePathOverride, StringComparison.Ordinal)))
             {
@@ -124,7 +181,8 @@ public static class PreviewConsoleLogger
 
         string sessionType = Environment.GetEnvironmentVariable("XDG_SESSION_TYPE") ?? string.Empty;
         string currentDesktop = Environment.GetEnvironmentVariable("XDG_CURRENT_DESKTOP") ?? string.Empty;
-        Info($"Session environment | XDG_SESSION_TYPE={sessionType} | XDG_CURRENT_DESKTOP={currentDesktop} | LogFile={LogFilePath ?? "none"}");
+        string appImage = Environment.GetEnvironmentVariable("APPIMAGE") ?? string.Empty;
+        Info($"Session environment | Activation={ActivationSource ?? "unknown"} | XDG_SESSION_TYPE={sessionType} | XDG_CURRENT_DESKTOP={currentDesktop} | APPIMAGE={appImage} | IsAppImage={!string.IsNullOrWhiteSpace(appImage)} | LogFile={LogFilePath ?? "none"}");
     }
 
     internal static void ResetForTesting()
@@ -142,6 +200,7 @@ public static class PreviewConsoleLogger
 
             _fileWriter = null;
             LogFilePath = null;
+            ActivationSource = null;
             _initialized = false;
             _enabled = false;
         }
