@@ -10,6 +10,7 @@ namespace CL.Core.Models
         public int height { get; set; } = 600;
         public bool EnableLog { get; set; } = false;
         public bool FullScreen { get; set; } = false;
+        public bool UseDiscreteGpu { get; set; }
         public int OP { get; set; } = 2048;
         public string bgImage { get; set; } = "";
         public bool MicrosoftAccount { get; set; } = false;

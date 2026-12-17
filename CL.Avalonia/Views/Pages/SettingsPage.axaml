@@ -70,6 +70,25 @@
                                          IsChecked="{Binding FullScreen}" Height="36" Cursor="Hand" />
                             </Grid>
 
+                            <Grid MinHeight="58" Margin="0,5" ColumnDefinitions="*,Auto">
+                                <Border Grid.ColumnSpan="2" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="15"
+                                        Background="{DynamicResource MainBackgroundBrushServer}" />
+
+                                <StackPanel VerticalAlignment="Center" Margin="15,10,15,10">
+                                    <TextBlock x:Name="Loc_Settings_DiscreteGpuTitle" Text="Використовувати дискретну відеокарту"
+                                               Foreground="{DynamicResource MainForegroundBrush}" FontSize="16" FontWeight="SemiBold"
+                                               FontFamily="{DynamicResource AppFontFamily}" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="Loc_Settings_DiscreteGpuDesc" Text="Надає перевагу дискретній відеокарті під час запуску Minecraft, якщо система підтримує її вибір."
+                                               Foreground="{DynamicResource MutedForegroundBrush}" FontSize="12"
+                                               FontFamily="{DynamicResource AppFontFamily}" Margin="0,2,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+
+                                <ToggleSwitch Grid.Column="1" OnContent="{x:Null}" OffContent="{x:Null}"
+                                              AutomationProperties.Name="{Binding #Loc_Settings_DiscreteGpuTitle.Text}"
+                                              VerticalAlignment="Center" Margin="0,0,20,0"
+                                              IsChecked="{Binding UseDiscreteGpu}" Height="36" Cursor="Hand" />
+                            </Grid>
+
                             <StackPanel>
                                 <Grid MinHeight="58" Margin="0,5">
                                     <Grid.ColumnDefinitions>

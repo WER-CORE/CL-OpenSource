@@ -466,6 +466,7 @@ namespace CL.Core.Services
                     minecraftVersion,
                     isVersionValidated: true,
                     cancellationToken: token);
+                launchedProcess = process;
 
                 if (isHistorical)
                 {
@@ -485,6 +486,8 @@ namespace CL.Core.Services
 
                 await DiscordController.UpdatePresence(string.Format(LocalizationManager.GetString("DiscordRPC.PlayingVersion", "Грає версію {0}"), versionName), resetTimer: true);
 
+                using var gpuPreference = await DiscreteGpuPreference.ApplyAsync(
+                    process.StartInfo, SettingsManager.Default.UseDiscreteGpu, token);
                 token.ThrowIfCancellationRequested();
 
                 if (SettingsManager.Default.EnableLog)
@@ -498,7 +501,6 @@ namespace CL.Core.Services
                     process.Start();
                 }
                 ActiveProcess = process;
-                launchedProcess = process;
                 ReleasePreparationOnce();
 
                 string loaderName = loaderType.ToString();
@@ -527,7 +529,11 @@ namespace CL.Core.Services
 
                 if (SettingsManager.Default.CloseLaucnher)
                 {
-                    ServiceLocator.Current.GetService<IMainWindowController>().Close();
+                    var window = ServiceLocator.Current.GetService<IMainWindowController>();
+                    if (gpuPreference is null)
+                        window.Close();
+                    else
+                        window.Hide();
                 }
 
                 if (SettingsManager.Default.EnableMod_Statistics) { _gameSessionManager.StartGameSession(!string.IsNullOrEmpty(config.ServerIp) ? "server" : (loaderType == LoaderType.Vanilla ? "vanilla" : "mod")); }
@@ -535,6 +541,7 @@ namespace CL.Core.Services
                 await MemoryCleaner.FlushMemoryAsync(trimWorkingSet: true);
 
                 await process.WaitForExitAsync();
+                gpuPreference?.Dispose();
                 ClearActiveProcessState(process);
 
                 int exitCode = process.ExitCode;
