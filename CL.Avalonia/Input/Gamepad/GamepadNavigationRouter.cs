@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CL.Core.Input;
 
 namespace CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 
@@ -22,6 +23,7 @@ public sealed class GamepadNavigationRouter
 {
     private readonly FocusScopeTrap _scopeTrap;
     private readonly ControlActivator _activator;
+    private readonly ModalDialogNavigationGuard _modalGuard;
     private readonly WindowFocusStack<Window, IInputElement> _windowStack = new();
     private readonly HashSet<Window> _trackedWindows = new();
     private readonly Dictionary<Window, EventHandler<RoutedEventArgs>> _gotFocusHandlers = new();
@@ -32,10 +34,11 @@ public sealed class GamepadNavigationRouter
     private bool _scrolledByRightStick;
     private bool _lastNotifiedGamepadNav;
 
-    public GamepadNavigationRouter(FocusScopeTrap scopeTrap, ControlActivator activator)
+    public GamepadNavigationRouter(FocusScopeTrap scopeTrap, ControlActivator activator, ModalDialogNavigationGuard? modalGuard = null)
     {
         _scopeTrap = scopeTrap;
         _activator = activator;
+        _modalGuard = modalGuard ?? ModalDialogNavigationGuard.Shared;
     }
 
     public bool IsGamepadFocusActive => _inputModeTracker.IsGamepadFocusActive;
@@ -252,7 +255,8 @@ public sealed class GamepadNavigationRouter
 
                 case UiNavAction.TabPrev:
                 case UiNavAction.TabNext:
-                    if (_scopeTrap.Depth == 0)
+                    bool isMainWindowTarget = activeTopLevel is Window tabTargetWindow && IsMainWindow(tabTargetWindow);
+                    if (_modalGuard.CanSwitchMainTabs(isMainWindowTarget, _scopeTrap.Depth) && !HasOpenNonMainWindow())
                     {
                         TabNavigationRequested?.Invoke(action);
                         result = true;
@@ -309,6 +313,10 @@ public sealed class GamepadNavigationRouter
     private void TrackWindow(Window window, IClassicDesktopStyleApplicationLifetime desktop)
     {
         _trackedWindows.Add(window);
+        if (!ReferenceEquals(window, desktop.MainWindow) && !IsIgnoredWindow(window))
+        {
+            _modalGuard.EnterModal(window);
+        }
         Window? owner = window.Owner as Window;
         if (owner == null && !ReferenceEquals(window, desktop.MainWindow))
         {
@@ -354,6 +362,7 @@ public sealed class GamepadNavigationRouter
     private void DetachWindow(Window window)
     {
         _trackedWindows.Remove(window);
+        _modalGuard.ExitModal(window);
         window.Classes.Set("gamepad-nav", false);
         window.Activated -= OnWindowActivated;
         if (_gotFocusHandlers.Remove(window, out EventHandler<RoutedEventArgs>? gotFocusHandler))
@@ -1588,6 +1597,26 @@ public sealed class GamepadNavigationRouter
     {
         return Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop &&
                ReferenceEquals(window, desktop.MainWindow);
+    }
+
+    private static bool HasOpenNonMainWindow()
+    {
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            return false;
+        }
+
+        var windows = desktop.Windows;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            Window w = windows[i];
+            if (w.IsVisible && !ReferenceEquals(w, desktop.MainWindow) && !IsIgnoredWindow(w))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static IInputElement? FindFirstFocusableInScope(Control? root, TopLevel activeTopLevel)

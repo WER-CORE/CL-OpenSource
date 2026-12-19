@@ -341,7 +341,7 @@ public partial class HomePage : UserControl
             ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (owner != null)
         {
-            await dialog.ShowDialog(owner);
+            await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
         }
     }
 
@@ -352,7 +352,7 @@ public partial class HomePage : UserControl
         try
         {
             var managerWindow = new WorldBackupDialog();
-            await managerWindow.ShowDialog(mainWindow);
+            await ModalDialogHelper.ShowModalDialogAsync(managerWindow, mainWindow);
         }
         catch (Exception ex)
         {
@@ -488,7 +488,7 @@ public partial class HomePage : UserControl
         if (TopLevel.GetTopLevel(this) is Window mainWindow)
         {
             var creditsWin = new CreditsDialog();
-            await creditsWin.ShowDialog(mainWindow);
+            await ModalDialogHelper.ShowModalDialogAsync(creditsWin, mainWindow);
         }
     }
 

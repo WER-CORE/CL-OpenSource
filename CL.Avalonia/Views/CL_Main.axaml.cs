@@ -4,11 +4,13 @@ using System.Diagnostics;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
+using CL.Core.Input;
 using CL.Core.Models;
 using CL.Core.Services;
 using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
@@ -478,8 +480,36 @@ public partial class CL_Main : Window
         AvaloniaAnimationService.AnimateTabIndicator(PanelSelectNow, transform, targetX, newWidth, animate);
     }
 
+    private bool IsBlockedByModalDialog()
+    {
+        if (ModalDialogNavigationGuard.Shared.HasActiveModal)
+        {
+            return true;
+        }
+
+        if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            return false;
+        }
+
+        var windows = desktop.Windows;
+        for (int i = 0; i < windows.Count; i++)
+        {
+            Window w = windows[i];
+            if (w.IsVisible &&
+                !ReferenceEquals(w, this) &&
+                !string.Equals(w.GetType().Name, "LoadScreenWindow", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private void NavigateWithSlider(object? sender, Action navigateAction)
     {
+        if (IsBlockedByModalDialog()) return;
         AvaloniaSoundService.Click();
         if (sender is Control target)
         {
@@ -550,6 +580,11 @@ public partial class CL_Main : Window
     private void NavMenuItem_KeyDown(object? sender, global::Avalonia.Input.KeyEventArgs e)
     {
         if (e.Key is not (global::Avalonia.Input.Key.Enter or global::Avalonia.Input.Key.Space)) return;
+        if (IsBlockedByModalDialog())
+        {
+            e.Handled = true;
+            return;
+        }
         if (sender is not Control { Tag: string tag }) return;
 
         e.Handled = true;
@@ -565,6 +600,7 @@ public partial class CL_Main : Window
 
     private void OnGamepadTabNavigationRequested(UiNavAction action)
     {
+        if (IsBlockedByModalDialog()) return;
         Control?[] allTabs = [PlayBtnBorder, ModpacksBtnBorder, ModsBtnBorder, ServersBtnBorder, GalleryBtnBorder];
         var visibleTabs = new System.Collections.Generic.List<Control>(5);
         foreach (Control? tab in allTabs)

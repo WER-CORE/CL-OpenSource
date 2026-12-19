@@ -105,7 +105,7 @@ public partial class ModPacksPage : UserControl
             dialog.DataContext = sp.GetRequiredService<TViewModel>();
         }
 
-        await dialog.ShowDialog(owner);
+        await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
 
         if (DataContext is ModpacksPageViewModel vm)
         {

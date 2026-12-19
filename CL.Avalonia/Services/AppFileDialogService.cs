@@ -58,7 +58,7 @@ public sealed class AppFileDialogService : IAppFileDialogService
             var mode = allowMultiple ? GamepadFilePickerMode.OpenFiles : GamepadFilePickerMode.OpenFile;
             var picker = new GamepadFilePickerDialog(mode, title, filters, initialDirectory);
             IInputElement? previousFocus = resolvedOwner.FocusManager?.GetFocusedElement();
-            await picker.ShowDialog(resolvedOwner);
+            await ModalDialogHelper.ShowModalDialogAsync(picker, resolvedOwner);
             RestoreOwnerFocus(resolvedOwner, previousFocus);
 
             if (!picker.UseSystemDialogRequested)
@@ -107,7 +107,7 @@ public sealed class AppFileDialogService : IAppFileDialogService
         {
             var picker = new GamepadFilePickerDialog(GamepadFilePickerMode.OpenFolder, title, null, initialDirectory);
             IInputElement? previousFocus = resolvedOwner.FocusManager?.GetFocusedElement();
-            await picker.ShowDialog(resolvedOwner);
+            await ModalDialogHelper.ShowModalDialogAsync(picker, resolvedOwner);
             RestoreOwnerFocus(resolvedOwner, previousFocus);
 
             if (!picker.UseSystemDialogRequested)
@@ -149,7 +149,7 @@ public sealed class AppFileDialogService : IAppFileDialogService
                 suggestedFileName,
                 defaultExtension);
             IInputElement? previousFocus = resolvedOwner.FocusManager?.GetFocusedElement();
-            await picker.ShowDialog(resolvedOwner);
+            await ModalDialogHelper.ShowModalDialogAsync(picker, resolvedOwner);
             RestoreOwnerFocus(resolvedOwner, previousFocus);
 
             if (!picker.UseSystemDialogRequested)
@@ -188,7 +188,7 @@ public sealed class AppFileDialogService : IAppFileDialogService
             {
                 var explorer = new GamepadFileExplorerDialog(folderPath);
                 IInputElement? previousFocus = resolvedOwner.FocusManager?.GetFocusedElement();
-                await explorer.ShowDialog(resolvedOwner);
+                await ModalDialogHelper.ShowModalDialogAsync(explorer, resolvedOwner);
                 RestoreOwnerFocus(resolvedOwner, previousFocus);
                 return;
             }
