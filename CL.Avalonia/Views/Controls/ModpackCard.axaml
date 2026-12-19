@@ -15,10 +15,20 @@
                 ClipToBounds="True">
 
             <Grid>
-                <Panel IsVisible="{Binding HasBanner}" IsHitTestVisible="False">
-                    <Image Source="{Binding BannerImage}" Stretch="UniformToFill" Opacity="0.34" />
-                    <Border Background="{DynamicResource MainBackgroundBrushServer}" Opacity="0.68" />
-                </Panel>
+                <Border IsVisible="{Binding HasBanner}"
+                        IsHitTestVisible="False"
+                        Opacity="0.34">
+                    <Border.Background>
+                        <ImageBrush Source="{Binding BannerImage}"
+                                    Stretch="UniformToFill"
+                                    AlignmentX="Center"
+                                    AlignmentY="Center" />
+                    </Border.Background>
+                </Border>
+                <Border IsVisible="{Binding HasBanner}"
+                        IsHitTestVisible="False"
+                        Background="{DynamicResource MainBackgroundBrushServer}"
+                        Opacity="0.68" />
 
                 <Border Width="4"
                         HorizontalAlignment="Left"

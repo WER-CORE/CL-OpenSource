@@ -392,12 +392,16 @@
 
                                         <Grid MinHeight="40" ColumnDefinitions="*,Auto">
                                             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                                                <Border Width="56" Height="28" CornerRadius="6"
+                                                <Border Width="56" Height="28"
+                                                        MaxWidth="56" MaxHeight="28"
+                                                        CornerRadius="6"
                                                         Background="{DynamicResource MainBackgroundBrush}"
                                                         BorderBrush="{DynamicResource SubtleBorderBrush}"
                                                         BorderThickness="1"
                                                         ClipToBounds="True">
-                                                    <Image Source="{Binding ModpackBanner}" Stretch="UniformToFill" />
+                                                    <Image Source="{Binding ModpackBanner}"
+                                                           Width="56" Height="28"
+                                                           Stretch="UniformToFill" />
                                                 </Border>
                                                 <TextBlock Text="{Binding ModpackBannerTitle}" VerticalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" FontSize="14" />
                                             </StackPanel>
@@ -450,6 +454,30 @@
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
+                                                <Button Width="26" Height="26"
+                                                        Padding="0"
+                                                        CornerRadius="13"
+                                                        ToolTip.Tip="{Binding CustomAccentTooltip}"
+                                                        Background="{DynamicResource MainBackgroundButton}"
+                                                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                                        BorderThickness="1"
+                                                        ClipToBounds="True"
+                                                        Cursor="Hand"
+                                                        Command="{Binding PickCustomAccentColorCommand}">
+                                                    <Panel>
+                                                        <Border CornerRadius="12"
+                                                                Background="{Binding CustomAccentBrush}"
+                                                                IsVisible="{Binding IsCustomAccentSelected}" />
+                                                        <fluentIcons:SymbolIcon Symbol="Checkmark"
+                                                                                FontSize="12"
+                                                                                Foreground="{DynamicResource MainForegroundBrush}"
+                                                                                IsVisible="{Binding IsCustomAccentSelected}" />
+                                                        <fluentIcons:SymbolIcon Symbol="Add"
+                                                                                FontSize="12"
+                                                                                Foreground="{DynamicResource MainForegroundBrush}"
+                                                                                IsVisible="{Binding !IsCustomAccentSelected}" />
+                                                    </Panel>
+                                                </Button>
                                                 <Button Command="{Binding ClearAccentColorCommand}"
                                                         Content="{Binding ClearAccentBtnText}"
                                                         IsEnabled="{Binding HasCustomAccent}"

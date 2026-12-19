@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using Avalonia;
@@ -72,6 +73,8 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
     private readonly GamepadFilePickerMode _mode;
     private readonly HashSet<string> _allowedExtensions;
     private readonly string? _defaultExtension;
+    private readonly GamepadDoubleTapTracker _doubleTapTracker = new();
+    private readonly Stopwatch _tapClock = Stopwatch.StartNew();
     private string _currentDirectory = string.Empty;
     private bool _suppressQuickPlaceSelection;
 
@@ -113,6 +116,8 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
         LoadDirectory(startDir, focusFirstEntry: false);
 
         Opened += OnDialogOpened;
+        Closed += (_, _) => _doubleTapTracker.Reset();
+        EntriesListBox.LostFocus += (_, _) => _doubleTapTracker.Reset();
     }
 
     public bool IsConfirmed { get; private set; }
@@ -144,6 +149,32 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
 
     public bool HandleGamepadAction(UiNavAction action)
     {
+        if (action == UiNavAction.Confirm)
+        {
+            Visual? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
+            ListBoxItem? entryItem = focused?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+            if (entryItem != null &&
+                entryItem.FindAncestorOfType<ListBox>() == EntriesListBox &&
+                entryItem.DataContext is FileEntryRow row)
+            {
+                if (!ReferenceEquals(EntriesListBox.SelectedItem, row))
+                {
+                    EntriesListBox.SelectedItem = row;
+                }
+
+                if (_doubleTapTracker.RegisterTap(row.FullPath, _tapClock.Elapsed.TotalMilliseconds))
+                {
+                    ActivateEntry(row, fromKeyboardOrGamepad: true);
+                }
+                return true;
+            }
+
+            _doubleTapTracker.Reset();
+            return false;
+        }
+
+        _doubleTapTracker.Reset();
+
         if (action == UiNavAction.Tertiary)
         {
             GamepadKeyboardDialog.OpenForTextBox(SearchTextBox);
@@ -239,6 +270,7 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
     {
         if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
 
+        _doubleTapTracker.Reset();
         _currentDirectory = path;
         CurrentPathTextBlock.Text = path;
         UpButton.IsEnabled = GamepadFileBrowserLogic.GetParentDirectory(path) != null;
@@ -432,6 +464,7 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
 
     private void EntriesListBox_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
+        _doubleTapTracker.Reset();
         if (_mode == GamepadFilePickerMode.SaveFile &&
             EntriesListBox.SelectedItem is FileEntryRow { IsDirectory: false } fileRow)
         {

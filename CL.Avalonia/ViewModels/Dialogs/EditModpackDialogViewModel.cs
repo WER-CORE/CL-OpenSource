@@ -46,11 +46,6 @@ public partial class AccentColorPresetItem : ObservableObject
 
 public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 {
-    private static readonly string[] DefaultAccentHexPresets =
-    {
-        "#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#06B6D4"
-    };
-
     private static readonly string[] BannerExtensions =
     {
         ".png", ".jpg", ".jpeg", ".webp"
@@ -97,6 +92,8 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _customDescription = string.Empty;
     [ObservableProperty] private string? _selectedAccentColor;
     [ObservableProperty] private bool _hasCustomAccent;
+    [ObservableProperty] private bool _isCustomAccentSelected;
+    [ObservableProperty] private IBrush? _customAccentBrush;
 
     public ObservableCollection<AccentColorPresetItem> AccentPresets { get; } = new();
 
@@ -143,6 +140,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _changeBannerBtnText = string.Empty;
     [ObservableProperty] private string _resetBannerBtnText = string.Empty;
     [ObservableProperty] private string _accentColorTitle = string.Empty;
+    [ObservableProperty] private string _customAccentTooltip = string.Empty;
     [ObservableProperty] private string _clearAccentBtnText = string.Empty;
     [ObservableProperty] private string _badgeTitle = string.Empty;
     [ObservableProperty] private string _badgePlaceholder = string.Empty;
@@ -164,7 +162,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
     private void InitializeAccentPresets()
     {
         AccentPresets.Clear();
-        foreach (string hex in DefaultAccentHexPresets)
+        foreach (string hex in ModpackAccentColorHelper.PresetHexColors)
         {
             if (Color.TryParse(hex, out Color color))
             {
@@ -213,6 +211,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         ChangeBannerBtnText = LocalizationManager.GetString("Modpacks.ChangeBannerBtn", "Обрати");
         ResetBannerBtnText = LocalizationManager.GetString("Modpacks.ResetBannerBtn", "Скинути");
         AccentColorTitle = LocalizationManager.GetString("Modpacks.AccentColorTitle", "Акцентний колір");
+        CustomAccentTooltip = LocalizationManager.GetString("Modpacks.CustomAccentTooltip", "Обрати власний колір");
         ClearAccentBtnText = LocalizationManager.GetString("Modpacks.ClearAccentBtn", "Авто");
         BadgeTitle = LocalizationManager.GetString("Modpacks.BadgeTitle", "Короткий тег");
         BadgePlaceholder = LocalizationManager.GetString("Modpacks.BadgePlaceholder", "Напр.: RPG, Tech, v1.2");
@@ -749,13 +748,59 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
 
     private void UpdateAccentSelectionState(string? hex)
     {
-        string? normalized = string.IsNullOrWhiteSpace(hex) ? null : hex.Trim();
+        string? normalized = ModpackAccentColorHelper.NormalizeHex(hex);
         SelectedAccentColor = normalized;
         HasCustomAccent = normalized != null;
 
         foreach (var preset in AccentPresets)
         {
             preset.IsSelected = normalized != null && string.Equals(preset.Hex, normalized, StringComparison.OrdinalIgnoreCase);
+        }
+
+        bool isCustom = ModpackAccentColorHelper.IsCustomAccentColor(normalized);
+        IsCustomAccentSelected = isCustom;
+        CustomAccentBrush = isCustom && Color.TryParse(normalized, out Color parsed)
+            ? new SolidColorBrush(parsed)
+            : null;
+    }
+
+    [RelayCommand]
+    private async Task PickCustomAccentColorAsync()
+    {
+        if (global::Avalonia.Application.Current is not App app ||
+            app.ApplicationLifetime is not global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            return;
+        }
+
+        global::Avalonia.Controls.Window? owner = null;
+        foreach (global::Avalonia.Controls.Window w in desktop.Windows)
+        {
+            if (w is Views.Dialogs.EditModpackDialog && w.IsVisible)
+            {
+                owner = w;
+            }
+        }
+        owner ??= desktop.MainWindow;
+        if (owner is not { IsVisible: true }) return;
+
+        Color initialColor = Color.Parse("#3B82F6");
+        if (!string.IsNullOrWhiteSpace(SelectedAccentColor) &&
+            Color.TryParse(SelectedAccentColor, out Color parsed))
+        {
+            initialColor = parsed;
+        }
+
+        var dialog = new Views.Dialogs.ColorPickerDialog(initialColor);
+        await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
+
+        if (dialog.DialogResult)
+        {
+            Color c = dialog.SelectedColor;
+            string hex = c.A == 255
+                ? $"#{c.R:X2}{c.G:X2}{c.B:X2}"
+                : $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+            SelectAccentColor(hex);
         }
     }
 
@@ -1089,6 +1134,7 @@ public partial class EditModpackDialogViewModel : ObservableObject, IDisposable
         CloseAction = null;
         ModpackIcon = null;
         ModpackBanner = null;
+        CustomAccentBrush = null;
         AccentPresets.Clear();
         ItemsList.Clear();
     }
