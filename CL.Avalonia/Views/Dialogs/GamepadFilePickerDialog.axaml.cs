@@ -75,6 +75,7 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
     private readonly string? _defaultExtension;
     private readonly GamepadDoubleTapTracker _doubleTapTracker = new();
     private readonly Stopwatch _tapClock = Stopwatch.StartNew();
+    private readonly GamepadInputService? _gamepadService;
     private string _currentDirectory = string.Empty;
     private bool _suppressQuickPlaceSelection;
 
@@ -93,6 +94,7 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
     {
         InitializeComponent();
         this.EnableAutoMemoryCleanup();
+        _gamepadService = (Application.Current as App)?.ServiceProvider?.GetService(typeof(GamepadInputService)) as GamepadInputService;
 
         _mode = mode;
         _defaultExtension = defaultExtension;
@@ -116,8 +118,24 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
         LoadDirectory(startDir, focusFirstEntry: false);
 
         Opened += OnDialogOpened;
-        Closed += (_, _) => _doubleTapTracker.Reset();
+        Closed += (_, _) =>
+        {
+            _doubleTapTracker.Reset();
+            if (_gamepadService != null)
+            {
+                _gamepadService.GlyphStyleChanged -= OnGlyphStyleChanged;
+            }
+        };
+        if (_gamepadService != null)
+        {
+            _gamepadService.GlyphStyleChanged += OnGlyphStyleChanged;
+        }
         EntriesListBox.LostFocus += (_, _) => _doubleTapTracker.Reset();
+    }
+
+    private void OnGlyphStyleChanged(GamepadGlyphStyle _)
+    {
+        Dispatcher.UIThread.Post(UpdateGamepadHints);
     }
 
     public bool IsConfirmed { get; private set; }
@@ -175,6 +193,27 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
 
         _doubleTapTracker.Reset();
 
+        if (action is UiNavAction.TabPrev or UiNavAction.TabNext)
+        {
+            Visual? focused = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Visual;
+            bool inQuickPlaces = focused?.FindAncestorOfType<ListBox>(includeSelf: true) == QuickPlacesListBox;
+            if (inQuickPlaces)
+            {
+                FocusEntriesList();
+            }
+            else
+            {
+                FocusQuickPlacesList();
+            }
+            return true;
+        }
+
+        if (action == UiNavAction.Secondary)
+        {
+            ConfirmSelection();
+            return true;
+        }
+
         if (action == UiNavAction.Tertiary)
         {
             GamepadKeyboardDialog.OpenForTextBox(SearchTextBox);
@@ -225,6 +264,82 @@ public partial class GamepadFilePickerDialog : Window, IGamepadActionInterceptor
             GamepadFilePickerMode.SaveFile => LocalizationManager.GetString("FilePicker.Save", "Зберегти"),
             _ => LocalizationManager.GetString("FilePicker.Select", "Вибрати")
         };
+
+        UpdateGamepadHints();
+    }
+
+    private void UpdateGamepadHints()
+    {
+        if (HintsTextBlock == null) return;
+
+        GamepadGlyphStyle style = _gamepadService?.CurrentGlyphStyle ?? GamepadGlyphStyle.Xbox;
+        GamepadDeviceInfo? device = _gamepadService?.ActiveDevice;
+        bool isUnknown = device?.IsUnknownGamepad ?? false;
+        GamepadProfile? profile = device != null
+            ? _gamepadService?.MappingConfig.FindProfile(device.Guid, device.Name)
+            : null;
+
+        string Glyph(UiNavAction action) =>
+            GamepadGlyphMapper.ResolveActionGlyph(action, profile, isUnknown, style);
+
+        string openLabel = LocalizationManager.GetString("FileExplorer.HintOpen", "Відкрити");
+        string upLabel = LocalizationManager.GetString("FileExplorer.HintUp", "Вгору");
+        string selectLabel = ConfirmButtonText.Text ?? LocalizationManager.GetString("FilePicker.Select", "Вибрати");
+        string searchLabel = LocalizationManager.GetString("FileExplorer.HintSearch", "Пошук");
+        string switchLabel = LocalizationManager.GetString("FileExplorer.HintSwitchPane", "Панель");
+
+        HintsTextBlock.Text =
+            $"{Glyph(UiNavAction.Confirm)}×2 {openLabel}  •  " +
+            $"{Glyph(UiNavAction.Back)} {upLabel}  •  " +
+            $"{Glyph(UiNavAction.Secondary)} {selectLabel}  •  " +
+            $"{Glyph(UiNavAction.Tertiary)} {searchLabel}  •  " +
+            $"{Glyph(UiNavAction.TabPrev)}/{Glyph(UiNavAction.TabNext)} {switchLabel}";
+    }
+
+    private void FocusEntriesList()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (EntriesListBox.ItemCount > 0)
+            {
+                int idx = EntriesListBox.SelectedIndex >= 0 && EntriesListBox.SelectedIndex < EntriesListBox.ItemCount
+                    ? EntriesListBox.SelectedIndex
+                    : 0;
+                EntriesListBox.SelectedIndex = idx;
+                EntriesListBox.ScrollIntoView(idx);
+                Control? container = EntriesListBox.ContainerFromIndex(idx);
+                if (container != null)
+                {
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(container, NavigationMethod.Directional, KeyModifiers.None);
+                    return;
+                }
+            }
+
+            TopLevel.GetTopLevel(this)?.FocusManager?.Focus(
+                UpButton.IsEnabled ? UpButton : ConfirmButton,
+                NavigationMethod.Directional,
+                KeyModifiers.None);
+        }, DispatcherPriority.Loaded);
+    }
+
+    private void FocusQuickPlacesList()
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (QuickPlacesListBox.ItemCount > 0)
+            {
+                int idx = QuickPlacesListBox.SelectedIndex >= 0 && QuickPlacesListBox.SelectedIndex < QuickPlacesListBox.ItemCount
+                    ? QuickPlacesListBox.SelectedIndex
+                    : 0;
+                QuickPlacesListBox.SelectedIndex = idx;
+                QuickPlacesListBox.ScrollIntoView(idx);
+                Control? container = QuickPlacesListBox.ContainerFromIndex(idx);
+                if (container != null)
+                {
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(container, NavigationMethod.Directional, KeyModifiers.None);
+                }
+            }
+        }, DispatcherPriority.Loaded);
     }
 
     private void LoadQuickPlaces()

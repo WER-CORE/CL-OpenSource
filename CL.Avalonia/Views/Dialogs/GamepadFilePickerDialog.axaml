@@ -275,6 +275,15 @@
                                    VerticalAlignment="Center" />
                     </Button>
 
+                    <TextBlock x:Name="HintsTextBlock"
+                               Grid.Column="1"
+                               VerticalAlignment="Center"
+                               Foreground="{DynamicResource MutedForegroundBrush}"
+                               FontFamily="{DynamicResource AppFontFamily}"
+                               FontSize="12"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="6,0" />
+
                     <Button x:Name="CancelButton"
                             Grid.Column="2"
                             Click="CancelButton_Click"

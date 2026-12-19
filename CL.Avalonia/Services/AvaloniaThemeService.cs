@@ -354,8 +354,8 @@ public class AvaloniaThemeService
 
         if (owner is { IsVisible: true })
         {
-            bool result = await dialog.ShowDialog<bool>(owner);
-            if (result)
+            await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
+            if (dialog.DialogResult)
             {
                 var c = dialog.SelectedColor;
                 return $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";

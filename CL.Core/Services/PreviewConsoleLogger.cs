@@ -118,7 +118,7 @@ public static class PreviewConsoleLogger
             {
                 if (OperatingSystem.IsWindows())
                 {
-                    Console.Title = "CL Launcher [Preview Console]";
+                    Console.Title = "CL(Log)";
                 }
             }
             catch
