@@ -62,6 +62,10 @@ public partial class HomePageViewModel : ObservableObject
     public ObservableCollection<string> OptifineModVersions { get; } = new();
     public ObservableCollection<VersionLogItem> ChangelogItems { get; } = new();
     public ObservableCollection<HistoryActionItemViewModel> RecentActions { get; } = new();
+    public ObservableCollection<InstalledModpack> InstalledBuilds { get; } = new();
+
+    [ObservableProperty]
+    private InstalledModpack? _selectedBuild;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(VanillaBadgeText))]
@@ -87,7 +91,7 @@ public partial class HomePageViewModel : ObservableObject
     [ObservableProperty] private bool _isVersionSelectorOpen;
 
     [ObservableProperty] private string _latestVanillaRelease = "1.21.1";
-    [ObservableProperty] private string _playButtonText = "ОБЕРІТЬ ВЕРСІЮ";
+    [ObservableProperty] private string _playButtonText = "ОБЕРІТЬ ЗБІРКУ";
 
     public HomePageViewModel() : this(
         ResolveService<VersionService>(),
@@ -158,6 +162,8 @@ public partial class HomePageViewModel : ObservableObject
             SelectedLoaderType = 5;
             _ = LoadOptifineVersionsAsync();
         }
+
+        _ = LoadInstalledBuildsAsync();
     }
 
     private static void ResetUnsupportedHomeSelection()
@@ -198,6 +204,11 @@ public partial class HomePageViewModel : ObservableObject
     partial void OnSelectedOptifineModVersionChanged(string? value)
     {
         if (value != null) UpdatePlayButtonText(5, value);
+    }
+
+    partial void OnSelectedBuildChanged(InstalledModpack? value)
+    {
+        PlayButtonText = value?.Name ?? LocalizationManager.GetString("GameLaunch.PlayBtnSelectBuild", "ОБЕРІТЬ ЗБІРКУ");
     }
 
     private void TriggerVanillaReload(int debounceMs = 0)
@@ -384,8 +395,13 @@ public partial class HomePageViewModel : ObservableObject
         }
         else
         {
-            PlayButtonText = LocalizationManager.GetString("GameLaunch.PlayBtnSelect", "ОБЕРІТЬ ВЕРСІЮ");
+            PlayButtonText = LocalizationManager.GetString("GameLaunch.PlayBtnSelect", "ОБЕРІТЬ ЗБІРКУ");
             SelectedLoaderType = savedType == 1 ? (byte)1 : (byte)0;
+        }
+
+        if (SelectedBuild != null)
+        {
+            PlayButtonText = SelectedBuild.Name;
         }
     }
 
@@ -407,6 +423,12 @@ public partial class HomePageViewModel : ObservableObject
     [RelayCommand]
     private async Task PlayAsync()
     {
+        if (SelectedBuild != null)
+        {
+            await PlaySelectedBuildAsync();
+            return;
+        }
+
         if (SelectedLoaderType == 0)
             SelectedLoaderType = (byte)SettingsManager.Default.LastSelectedType;
 
@@ -464,6 +486,72 @@ public partial class HomePageViewModel : ObservableObject
         {
             Debug.WriteLine($"Game launch error: {ex.Message}");
         }
+    }
+
+    private async Task PlaySelectedBuildAsync()
+    {
+        if (SelectedBuild == null) return;
+
+        await EnsureAccountSelectedAsync();
+        var dialogService = ResolveService<IDialogService>();
+
+        if (CurrentSession == null || string.IsNullOrWhiteSpace(CurrentSession.Username))
+        {
+            if (dialogService != null)
+            {
+                await dialogService.ShowMessageAsync(
+                    LocalizationManager.GetString("GameLaunch.NoAccountSelectedTitle", "Не обрано"),
+                    LocalizationManager.GetString("GameLaunch.NoAccountSelectedDesc", "Ой! Схоже, нікого не обрано початково!\nБудь ласка, оберіть акаунт у списку акаунтів."),
+                    MascotEmotion.Alert);
+            }
+            return;
+        }
+
+        var modpackService = ResolveService<ModpackService>();
+        if (modpackService == null) return;
+
+        try
+        {
+            var config = CreateLaunchConfig();
+
+            modpackService.PlayModPack(
+                SelectedBuild.MinecraftVersion,
+                SelectedBuild.LoaderVersion,
+                SelectedBuild.LoaderType,
+                SelectedBuild.Name,
+                SelectedBuild.Path,
+                SelectedBuild.PathJson,
+                SelectedBuild.TypeSite,
+                SelectedBuild.JavaPath,
+                config);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Build launch error: {ex.Message}");
+        }
+    }
+
+    public async Task LoadInstalledBuildsAsync()
+    {
+        var modpackService = ResolveService<ModpackService>();
+        if (modpackService == null) return;
+
+        var packs = await Task.Run(() =>
+        {
+            return modpackService.LoadInstalledModpacks()
+                .Where(x => !string.IsNullOrEmpty(x.Path) && Directory.Exists(x.Path))
+                .ToList();
+        }).ConfigureAwait(false);
+
+        await Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            UpdateCollection(InstalledBuilds, packs);
+
+            if (SelectedBuild != null && !InstalledBuilds.Contains(SelectedBuild))
+            {
+                SelectedBuild = null;
+            }
+        });
     }
 
     private async Task<bool> ValidateSelectedVersionAsync(IDialogService? dialogService)

@@ -53,7 +53,6 @@ public class LauncherNavigationService
         };
         _homePage.SettingsRequested += (_, _) => NavigateToSettings();
         _homePage.NewsRequested += (_, _) => NavigateToNews();
-        _homePage.ModPacksRequested += (_, showForgeTutorial) => NavigateToModPacks(showForgeTutorial);
 
         return _homePage;
     }

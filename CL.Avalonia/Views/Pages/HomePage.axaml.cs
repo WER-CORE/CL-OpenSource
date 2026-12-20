@@ -44,7 +44,6 @@ public partial class HomePage : UserControl
 
     public event EventHandler? SettingsRequested;
     public event EventHandler? NewsRequested;
-    public event EventHandler<bool>? ModPacksRequested;
 
     private DateTime _lastVersionToggleTime = DateTime.MinValue;
     private bool _isClosingVersionMenu;
@@ -78,15 +77,7 @@ public partial class HomePage : UserControl
 
     private void RestoreSavedLoaderIcon()
     {
-        int savedType = SettingsManager.Default.LastSelectedType;
-        if (savedType == 5 && IconSelectVersion_Copy2?.Source != null)
-        {
-            IconSelectVersion.Source = IconSelectVersion_Copy2.Source;
-        }
-        else if (IconSelectVersion_Copy?.Source != null)
-        {
-            IconSelectVersion.Source = IconSelectVersion_Copy.Source;
-        }
+        // Built-in version selection was removed; no loader icon swapping remains.
     }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
@@ -161,9 +152,6 @@ public partial class HomePage : UserControl
         if (Loc_InfoMenu != null) Loc_InfoMenu.Text = LocalizationManager.GetString("Sidebar.Info", "Інформація");
 
         if (LatestActionsTXT != null) LatestActionsTXT.Text = LocalizationManager.GetString("MainScreen.LatestActions", "Останні дії");
-        if (Loc_InstallModsTxt != null) Loc_InstallModsTxt.Text = LocalizationManager.GetString("Mods.InstallModsTxt", "Встановити...");
-        if (IconSelectVersion_Copy != null) ToolTip.SetTip(IconSelectVersion_Copy, LocalizationManager.GetString("GameLaunch.PlayBtnPlay", "ГРАТИ"));
-        if (IconSelectVersion_Copy2 != null) ToolTip.SetTip(IconSelectVersion_Copy2, LocalizationManager.GetString("GameLaunch.PlayBtnPlay", "ГРАТИ"));
 
         if (Loc_MenuOpenFolder != null) Loc_MenuOpenFolder.Header = LocalizationManager.GetString("Context.OpenFolder", "Відкрити папку...");
         if (Loc_MenuRootFolder != null) Loc_MenuRootFolder.Header = LocalizationManager.GetString("Context.RootFolder", "Коренева папка (Лаунчер)");
@@ -605,16 +593,19 @@ public partial class HomePage : UserControl
 
         try
         {
-            if (vm.SelectedLoaderType == 0)
-                vm.SelectedLoaderType = (byte)SettingsManager.Default.LastSelectedType;
-
-            if (vm.SelectedLoaderType == 0)
+            if (vm.SelectedBuild == null)
             {
-                AvaloniaDialogService.Show(
-                    LocalizationManager.GetString("GameLaunch.NoVersionSelectedDesc", "Агов! Будь ласка, оберіть версію перед початком гри!"),
-                    LocalizationManager.GetString("GameLaunch.NoVersionSelectedTitle", "Версія не обрана"),
-                    MascotEmotion.Alert);
-                return;
+                if (vm.SelectedLoaderType == 0)
+                    vm.SelectedLoaderType = (byte)SettingsManager.Default.LastSelectedType;
+
+                if (vm.SelectedLoaderType == 0)
+                {
+                    AvaloniaDialogService.Show(
+                        LocalizationManager.GetString("GameLaunch.NoVersionSelectedDesc", "Агов! Будь ласка, оберіть версію перед початком гри!"),
+                        LocalizationManager.GetString("GameLaunch.NoVersionSelectedTitle", "Версія не обрана"),
+                        MascotEmotion.Alert);
+                    return;
+                }
             }
 
             if (SelectVersionTypeGird.IsVisible)
@@ -656,8 +647,13 @@ public partial class HomePage : UserControl
         }
     }
 
-    private void OpenVersionMenu()
+    private async void OpenVersionMenu()
     {
+        if (DataContext is HomePageViewModel homeVm)
+        {
+            await homeVm.LoadInstalledBuildsAsync();
+        }
+
         SelectVersionTypeGird.IsVisible = true;
         SelectVersionTypeGird.Opacity = 1;
 
@@ -718,61 +714,39 @@ public partial class HomePage : UserControl
         }
     }
 
-    public void SelectVersionVanila_PointerPressed(object? sender, PointerPressedEventArgs? e)
-    {
-        if (e != null) AvaloniaSoundService.Click();
-
-        if (DataContext is HomePageViewModel vm && vm.SelectLoaderTypeCommand.CanExecute("Vanilla"))
-        {
-            vm.SelectLoaderTypeCommand.Execute("Vanilla");
-        }
-
-        SelectVersionMod.IsVisible = false;
-        SelectVersion.IsVisible = true;
-
-        AvaloniaAnimationService.AnimatePageTransition(SelectVersion);
-        AvaloniaAnimationService.FadeIn(SelectVersionVanila, 0.2);
-
-        if (IconSelectVersion_Copy?.Source != null)
-        {
-            IconSelectVersion.Source = IconSelectVersion_Copy.Source;
-        }
-
-        Dispatcher.UIThread.Post(
-            () => GetService<Input.Gamepad.GamepadNavigationRouter>()?.FocusFirstInScope(SelectVersion, TopLevel.GetTopLevel(this)),
-            DispatcherPriority.Loaded);
-    }
-
-    public void SelectVersionOptifine_PointerPressed(object? sender, PointerPressedEventArgs? e)
-    {
-        if (e != null) AvaloniaSoundService.Click();
-
-        if (DataContext is HomePageViewModel vm && vm.SelectLoaderTypeCommand.CanExecute("Optifine"))
-        {
-            vm.SelectLoaderTypeCommand.Execute("Optifine");
-        }
-
-        SelectVersion.IsVisible = false;
-        SelectVersionMod.IsVisible = true;
-
-        AvaloniaAnimationService.AnimatePageTransition(SelectVersionMod);
-        AvaloniaAnimationService.FadeIn(SelectVersionOptifine, 0.2);
-
-        if (IconSelectVersion_Copy2?.Source != null)
-        {
-            IconSelectVersion.Source = IconSelectVersion_Copy2.Source;
-        }
-
-        Dispatcher.UIThread.Post(
-            () => GetService<Input.Gamepad.GamepadNavigationRouter>()?.FocusFirstInScope(SelectVersionMod, TopLevel.GetTopLevel(this)),
-            DispatcherPriority.Loaded);
-    }
-
-    public void SelectVersionRedirect_PointerPressed(object? sender, PointerPressedEventArgs? e)
+    private async void InstalledBuildsList_Tapped(object? sender, TappedEventArgs e)
     {
         AvaloniaSoundService.Click();
-        _ = CloseVersionMenuAsync();
-        ModPacksRequested?.Invoke(this, true);
+        await CloseVersionMenuAsync();
+    }
+
+    private async void InstalledBuildsList_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+        AvaloniaSoundService.Click();
+        await CloseVersionMenuAsync();
+    }
+
+    public async void CreateBuildHelp_PointerPressed(object? sender, PointerPressedEventArgs? e)
+    {
+        if (e != null) AvaloniaSoundService.Click();
+
+        await CloseVersionMenuAsync();
+
+        var owner = TopLevel.GetTopLevel(this) as Window
+            ?? (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (owner == null) return;
+
+        var dialog = new CreateBuildHelpDialog();
+        await dialog.ShowDialog(owner);
+    }
+
+    private async void CreateBuildHelp_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Space)) return;
+        e.Handled = true;
+        CreateBuildHelp_PointerPressed(sender, null);
     }
 
     private void VersionTypeItem_KeyDown(object? sender, KeyEventArgs e)
@@ -783,9 +757,7 @@ public partial class HomePage : UserControl
         e.Handled = true;
         switch (tag)
         {
-            case "Vanilla": SelectVersionVanila_PointerPressed(sender, null); break;
-            case "Optifine": SelectVersionOptifine_PointerPressed(sender, null); break;
-            case "Redirect": SelectVersionRedirect_PointerPressed(sender, null); break;
+            case "CreateBuildHelp": CreateBuildHelp_PointerPressed(sender, null); break;
         }
     }
 

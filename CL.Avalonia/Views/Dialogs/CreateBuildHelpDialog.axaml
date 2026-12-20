@@ -1,0 +1,201 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        x:Class="CL_CLegendary_Launcher_.Avalonia.Views.Dialogs.CreateBuildHelpDialog"
+        Title="CreateBuildHelp"
+        Height="360" Width="480"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent"
+        Background="Transparent"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner"
+        Topmost="True"
+        ShowInTaskbar="False">
+
+    <Window.Styles>
+        <Style Selector="Button.close-btn">
+            <Setter Property="BorderThickness" Value="0" />
+        </Style>
+        <Style Selector="Button.close-btn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+        </Style>
+        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+        </Style>
+    </Window.Styles>
+
+    <Grid>
+        <Border x:Name="MainBorder" CornerRadius="15" Background="{DynamicResource MainBackgroundBrushServer}" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" ClipToBounds="True">
+            <Border.BoxShadow>
+                <BoxShadows>0 5 20 0 #80000000</BoxShadows>
+            </Border.BoxShadow>
+
+            <Grid Margin="24,24,24,16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="TitleTxt" Text="Як створити збірку?"
+                           FontFamily="{DynamicResource AppFontFamily}" FontWeight="Bold" FontSize="18"
+                           Foreground="{DynamicResource MainForegroundBrush}" Margin="0,0,0,10" />
+
+                <TextBlock x:Name="StepCounter" Grid.Row="1" Text="Крок 1 з 3"
+                            FontFamily="{DynamicResource AppFontFamily}" FontSize="13"
+                            Foreground="{DynamicResource MainForegroundBrush}" Margin="0,0,0,6" />
+
+                <StackPanel x:Name="StepContent" Grid.Row="2" Margin="0,0,0,16">
+                    <StackPanel x:Name="StepIconHost" Orientation="Horizontal" Spacing="8" Margin="0,0,0,8">
+                        <ic:SymbolIcon x:Name="StepIconGlobe" Symbol="Globe" FontSize="26" Foreground="{DynamicResource MainForegroundBrush}" />
+                        <ic:SymbolIcon x:Name="StepIconAdd" Symbol="Add" FontSize="26" Foreground="{DynamicResource MainForegroundBrush}" />
+                        <ic:SymbolIcon x:Name="StepIconPlay" Symbol="Play" FontSize="26" Foreground="{DynamicResource MainForegroundBrush}" />
+                    </StackPanel>
+
+                    <Border x:Name="StepCard" BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="8" Background="{DynamicResource MainBackgroundBrush}" Padding="12,10,12,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="StepNumberCircle" Width="24" Height="24" CornerRadius="12" Background="{DynamicResource MainBackgroundBrushServer}" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,8,0">
+                                <TextBlock x:Name="StepNumberText" Text="1" FontFamily="{DynamicResource AppFontFamily}" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <TextBlock x:Name="StepTitle" Text="" FontFamily="{DynamicResource AppFontFamily}" FontWeight="Bold" FontSize="14"
+                                       Foreground="{DynamicResource MainForegroundBrush}" TextWrapping="Wrap" Grid.Column="1" />
+                        </Grid>
+                    </Border>
+
+                    <TextBlock x:Name="StepDesc" Text="" FontFamily="{DynamicResource AppFontFamily}" FontSize="13"
+                               Foreground="{DynamicResource MainForegroundBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" Grid.Row="3" HorizontalAlignment="Right" Spacing="15">
+                    <Button x:Name="BtnPrev" Content="Назад"
+                            Click="BtnPrev_Click"
+                            Width="100" Height="35" Cursor="Hand"
+                            Foreground="{DynamicResource MainForegroundBrush}">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="CornerRadius" Value="8" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                            </Style>
+                            <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+                                <Setter Property="TextBlock.Foreground" Value="{DynamicResource MainForegroundBrush}" />
+                            </Style>
+                            <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+                            </Style>
+                        </Button.Styles>
+                    </Button>
+
+                    <Button x:Name="BtnNext" Content="Далі"
+                            Click="BtnNext_Click"
+                            Width="100" Height="35" Cursor="Hand"
+                            Foreground="{DynamicResource MainForegroundBrush}">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="CornerRadius" Value="8" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                            </Style>
+                            <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+                                <Setter Property="TextBlock.Foreground" Value="{DynamicResource MainForegroundBrush}" />
+                            </Style>
+                            <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+                            </Style>
+                        </Button.Styles>
+                    </Button>
+
+                    <Button x:Name="BtnGoToBuilds" Content="Перейти до збірки"
+                            Click="BtnGoToBuilds_Click"
+                            Width="140" Height="35" Cursor="Hand" Foreground="White">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="CornerRadius" Value="8" />
+                                <Setter Property="BorderThickness" Value="0" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                                <Setter Property="Background">
+                                    <LinearGradientBrush EndPoint="0%,100%" StartPoint="0%,0%">
+                                        <GradientStop Color="#FF17DA1F" Offset="0" />
+                                        <GradientStop Color="#FF18A61E" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter>
+                            </Style>
+                            <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background">
+                                    <LinearGradientBrush EndPoint="0%,100%" StartPoint="0%,0%">
+                                        <GradientStop Color="#E617DA1F" Offset="0" />
+                                        <GradientStop Color="#E618A61E" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter>
+                                <Setter Property="TextBlock.Foreground" Value="White" />
+                            </Style>
+                            <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background">
+                                    <LinearGradientBrush EndPoint="0%,100%" StartPoint="0%,0%">
+                                        <GradientStop Color="#CC17DA1F" Offset="0" />
+                                        <GradientStop Color="#CC18A61E" Offset="1" />
+                                    </LinearGradientBrush>
+                                </Setter>
+                            </Style>
+                        </Button.Styles>
+                    </Button>
+
+                    <Button x:Name="BtnClose" Classes="close-btn" Content="Закрити"
+                            Click="BtnClose_Click"
+                            Width="100" Height="35" Cursor="Hand"
+                            Foreground="{DynamicResource MainForegroundBrush}">
+                        <Button.Styles>
+                            <Style Selector="Button">
+                                <Setter Property="CornerRadius" Value="8" />
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
+                                <Setter Property="HorizontalContentAlignment" Value="Center" />
+                                <Setter Property="VerticalContentAlignment" Value="Center" />
+                            </Style>
+                            <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+                                <Setter Property="TextBlock.Foreground" Value="{DynamicResource MainForegroundBrush}" />
+                            </Style>
+                            <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+                                <Setter Property="Background" Value="{DynamicResource SubtlePressedBrush}" />
+                            </Style>
+                        </Button.Styles>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Button Classes="close-btn" Click="BtnClose_Click"
+                Background="Transparent"
+                Foreground="{DynamicResource MainForegroundBrush}"
+                Width="35" Height="30" Padding="0" Cursor="Hand"
+                HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="0,5,5,0" CornerRadius="6" ToolTip.Tip="Закрити">
+            <ic:SymbolIcon Symbol="Dismiss" FontSize="16" />
+        </Button>
+    </Grid>
+</Window>
