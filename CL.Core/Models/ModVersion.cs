@@ -11,10 +11,10 @@ namespace CL.Core.Models
     public class ModVersion
     {
         [JsonProperty("id")]
-        public string Id { get; set; } = string.Empty;
+        public string Id { get; set; }
 
         [JsonProperty("version_number")]
-        public string VersionNumber { get; set; } = string.Empty;
+        public string VersionNumber { get; set; }
 
         [JsonProperty("game_versions")]
         public List<string> GameVersions { get; set; } = new();

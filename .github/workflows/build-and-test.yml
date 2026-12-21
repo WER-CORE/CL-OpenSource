@@ -14,10 +14,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.x'
           dotnet-quality: 'preview'
 
       - name: Restore dependencies
@@ -59,10 +64,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.x'
           dotnet-quality: 'preview'
 
       - name: Restore dependencies
@@ -96,10 +106,15 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+
       - name: Setup .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '10.x'
           dotnet-quality: 'preview'
 
       - name: Restore dependencies

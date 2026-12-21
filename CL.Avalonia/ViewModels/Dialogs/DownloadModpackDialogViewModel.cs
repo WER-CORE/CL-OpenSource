@@ -63,7 +63,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
     [ObservableProperty] private string _selectedSite = "Modrinth";
     [ObservableProperty] private ObservableCollection<string> _mcVersions = new();
     [ObservableProperty] private string? _selectedMcVersion;
-    [ObservableProperty] private ObservableCollection<string> _loaders = new() { "Forge", "Fabric", BabricService.Name, "Quilt", "NeoForge" };
+    [ObservableProperty] private ObservableCollection<string> _loaders = new() { "Forge", "Fabric", "Quilt", "NeoForge" };
     [ObservableProperty] private string _selectedLoader = "Forge";
     [ObservableProperty] private ObservableCollection<ModpackSearchResultViewModel> _modpacks = new();
     [ObservableProperty] private ModpackSearchResultViewModel? _selectedModpack;
@@ -161,31 +161,33 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
 
     private async Task LoadMcVersionsAsync()
     {
-        string loader = SelectedLoader;
         try
         {
+            string rootPath = SettingsManager.Default.PathLacunher;
+            if (string.IsNullOrWhiteSpace(rootPath)) rootPath = PlatformPaths.DefaultLauncherPath();
+
+            var launcher = new MinecraftLauncher(new MinecraftPath(rootPath));
+            var allVersions = await launcher.GetAllVersionsAsync().ConfigureAwait(false);
+
             IEnumerable<string>? versions = null;
-            if (BabricService.IsLoader(loader))
+            if (SelectedLoader == "Forge")
             {
-                versions = new[] { BabricService.MinecraftVersion };
+                var minVer = new Version(1, 7, 10);
+                versions = allVersions.Where(v => v.Type == "release" && ParseGameVersion(v.Name) >= minVer).Select(v => v.Name);
             }
-            else if (loader == "Fabric")
+            else if (SelectedLoader == "Fabric")
             {
                 var fabricInstaller = new CmlLib.Core.ModLoaders.FabricMC.FabricInstaller(WebHelper.Client);
                 versions = await fabricInstaller.GetSupportedVersionNames().ConfigureAwait(false);
             }
-            else if (loader == "Quilt")
+            else if (SelectedLoader == "Quilt")
             {
                 var quiltInstaller = new CmlLib.Core.ModLoaders.QuiltMC.QuiltInstaller(WebHelper.Client);
                 versions = await quiltInstaller.GetSupportedVersionNames().ConfigureAwait(false);
             }
-            else if (loader is "Forge" or "NeoForge")
+            else if (SelectedLoader == "NeoForge")
             {
-                string rootPath = SettingsManager.Default.PathLacunher;
-                if (string.IsNullOrWhiteSpace(rootPath)) rootPath = PlatformPaths.DefaultLauncherPath();
-                var launcher = new MinecraftLauncher(new MinecraftPath(rootPath));
-                var allVersions = await launcher.GetAllVersionsAsync().ConfigureAwait(false);
-                var minVer = loader == "Forge" ? new Version(1, 7, 10) : new Version(1, 20, 1);
+                var minVer = new Version(1, 20, 1);
                 versions = allVersions.Where(v => v.Type == "release" && ParseGameVersion(v.Name) >= minVer).Select(v => v.Name);
             }
 
@@ -194,7 +196,6 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                 var list = versions.ToList();
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
-                    if (SelectedLoader != loader) return;
                     McVersions = new ObservableCollection<string>(list);
                     if (SelectedMcVersion == null || !McVersions.Contains(SelectedMcVersion))
                     {
@@ -224,12 +225,8 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
     {
         if (!CanInteract) return;
         _currentPage = 0;
-        _searchCts?.Cancel();
-        SelectedModpack = null;
-        PackVersions.Clear();
-        SelectedPackVersion = null;
         await LoadMcVersionsAsync();
-        if (SelectedLoader == value) TriggerSearch();
+        TriggerSearch();
     }
 
     partial void OnSelectedMcVersionChanged(string? value)
@@ -351,13 +348,10 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
         {
             int offset = _currentPage * ItemsPerPage;
             string safeSearch = string.IsNullOrWhiteSpace(SearchQuery) ? "" : SearchQuery;
-            string safeLoader = SelectedLoader.ToLowerInvariant();
+            string safeLoader = SelectedLoader.ToLower();
             string version = SelectedMcVersion!;
-            string[] categories = BabricService.IsLoader(safeLoader)
-                ? new[] { "categories:babric", "categories:fabric" }
-                : new[] { $"categories:{safeLoader}" };
-            string facets = JsonConvert.SerializeObject(new[] { categories, new[] { "project_type:modpack" }, new[] { $"versions:{version}" } });
-            string url = $"https://api.modrinth.com/v2/search?query={Uri.EscapeDataString(safeSearch)}&facets={Uri.EscapeDataString(facets)}&limit={ItemsPerPage}&offset={offset}&index=downloads";
+
+            string url = $"https://api.modrinth.com/v2/search?query={Uri.EscapeDataString(safeSearch)}&facets=[[\"categories:{safeLoader}\"],[\"project_type:modpack\"],[\"versions:{version}\"]]&limit={ItemsPerPage}&offset={offset}&sort=downloads";
 
             string response = await WebHelper.Client.GetStringAsync(url, token).ConfigureAwait(false);
             if (token.IsCancellationRequested) return;
@@ -393,7 +387,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
             var modLoaderType = SelectedLoader switch
             {
                 "Forge" => ModLoaderType.Forge,
-                "Fabric" or BabricService.Name => ModLoaderType.Fabric,
+                "Fabric" => ModLoaderType.Fabric,
                 "Quilt" => ModLoaderType.Quilt,
                 "NeoForge" => ModLoaderType.NeoForge,
                 _ => ModLoaderType.Any
@@ -434,12 +428,8 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
     {
         try
         {
-            string site = SelectedSite;
-            string loader = SelectedLoader;
-            string gameVersion = SelectedMcVersion ?? string.Empty;
-            string providerLoader = BabricService.IsLoader(loader) ? "Fabric" : loader;
             var availableFiles = new List<ModpackFileVersion>();
-            if (site == "Modrinth")
+            if (SelectedSite == "Modrinth")
             {
                 string url = $"https://api.modrinth.com/v2/project/{item.ProjectId}/version";
                 string response = await WebHelper.Client.GetStringAsync(url).ConfigureAwait(false);
@@ -450,9 +440,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                     var gameVersions = ver["game_versions"]?.ToObject<List<string>>() ?? new();
                     var loaders = ver["loaders"]?.ToObject<List<string>>() ?? new();
 
-                    if (gameVersions.Contains(gameVersion) &&
-                        (loaders.Contains(loader, StringComparer.OrdinalIgnoreCase) ||
-                         loaders.Contains(providerLoader, StringComparer.OrdinalIgnoreCase)))
+                    if (gameVersions.Contains(SelectedMcVersion!) && loaders.Contains(SelectedLoader.ToLower()))
                     {
                         if (ver["files"] is JArray files)
                         {
@@ -467,8 +455,8 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                                         Name = ver["name"]?.ToString() ?? fileName,
                                         DownloadUrl = file["url"]?.ToString() ?? "",
                                         FileName = fileName,
-                                        GameVersion = gameVersion!,
-                                        LoaderType = loader
+                                        GameVersion = SelectedMcVersion!,
+                                        LoaderType = SelectedLoader
                                     });
                                     break;
                                 }
@@ -487,9 +475,8 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                     {
                         foreach (var file in filesResponse.Data)
                         {
-                            bool isCorrectVersion = file.GameVersions.Contains(gameVersion);
-                            bool isCorrectLoader = file.GameVersions.Contains(providerLoader, StringComparer.OrdinalIgnoreCase) ||
-                                file.GameVersions.Contains(loader, StringComparer.OrdinalIgnoreCase);
+                            bool isCorrectVersion = file.GameVersions.Any(v => v == SelectedMcVersion);
+                            bool isCorrectLoader = file.GameVersions.Any(v => v.Equals(SelectedLoader, StringComparison.OrdinalIgnoreCase));
                             if (isCorrectVersion && isCorrectLoader)
                             {
                                 availableFiles.Add(new ModpackFileVersion
@@ -497,8 +484,8 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                                     Name = file.DisplayName,
                                     DownloadUrl = file.DownloadUrl,
                                     FileName = file.FileName,
-                                    GameVersion = gameVersion,
-                                    LoaderType = loader
+                                    GameVersion = SelectedMcVersion!,
+                                    LoaderType = SelectedLoader
                                 });
                             }
                         }
@@ -508,8 +495,6 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
 
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                if (site != SelectedSite || loader != SelectedLoader || gameVersion != SelectedMcVersion || item != SelectedModpack)
-                    return;
                 PackVersions = new ObservableCollection<ModpackFileVersion>(availableFiles);
                 SelectedPackVersion = PackVersions.FirstOrDefault();
             });
@@ -592,7 +577,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                 ? Path.Combine(extractPath, "modrinth.index.json")
                 : Path.Combine(extractPath, "manifest.json");
 
-            string loaderVersion = ExtractLoaderVersion(pathJson, SelectedSite, SelectedLoader, SelectedPackVersion.GameVersion);
+            string loaderVersion = ExtractLoaderVersion(pathJson, SelectedSite, SelectedLoader);
             string finalIconPath = await DownloadPackIconAsync(SelectedModpack.OriginalIconUrl, extractPath).ConfigureAwait(false);
 
             var newPack = new InstalledModpack
@@ -647,19 +632,24 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
         if (Application.Current?.ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime { MainWindow: { } mainWindow })
             return;
 
-        var filters = new[]
+        var options = new FilePickerOpenOptions
         {
-            new AppFileTypeFilter("Modpack Files", new[] { "*.zip", "*.mrpack" })
+            Title = "Оберіть файл мод-паку",
+            AllowMultiple = false,
+            FileTypeFilter = new[]
+            {
+                new FilePickerFileType("Modpack Files")
+                {
+                    Patterns = new[] { "*.zip", "*.mrpack" }
+                }
+            }
         };
 
-        string? archivePath = await AppFileDialogService.Current.PickFileAsync(
-            null,
-            LocalizationManager.GetString("Modpacks.SelectModpackArchive", "Оберіть файл мод-паку"),
-            filters);
+        var result = await mainWindow.StorageProvider.OpenFilePickerAsync(options);
+        if (result == null || result.Count == 0) return;
 
-        if (string.IsNullOrWhiteSpace(archivePath)) return;
-
-        if (!File.Exists(archivePath))
+        string? archivePath = StorageItemHelper.TryGetSafeLocalPath(result[0]);
+        if (string.IsNullOrWhiteSpace(archivePath) || !File.Exists(archivePath))
         {
             AvaloniaDialogService.Show(
                 LocalizationManager.GetString("Dialogs.InvalidLocalPath", "Не вдалося отримати локальний шлях до вибраного файлу."),
@@ -749,10 +739,17 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                 var obj = JObject.Parse(await File.ReadAllTextAsync(mrManifestPath).ConfigureAwait(false));
                 packName = obj["name"]?.ToString() ?? packName;
                 var deps = obj["dependencies"] as JObject;
-                mcVersion = deps?["minecraft"]?.ToString() ?? "Unknown";
-                var (detectedLoader, detectedVersion) = ModpackService.ReadModrinthLoader(deps, mcVersion);
-                loaderType = detectedLoader;
-                loaderVersion = detectedVersion ?? "Auto";
+                if (deps != null)
+                {
+                    mcVersion = deps["minecraft"]?.ToString() ?? mcVersion;
+                    foreach (var prop in deps.Properties())
+                    {
+                        if (prop.Name.Contains("fabric", StringComparison.OrdinalIgnoreCase)) { loaderType = "Fabric"; loaderVersion = prop.Value.ToString(); }
+                        else if (prop.Name.Contains("quilt", StringComparison.OrdinalIgnoreCase)) { loaderType = "Quilt"; loaderVersion = prop.Value.ToString(); }
+                        else if (prop.Name.Contains("neoforge", StringComparison.OrdinalIgnoreCase)) { loaderType = "NeoForge"; loaderVersion = prop.Value.ToString(); }
+                        else if (prop.Name.Contains("forge", StringComparison.OrdinalIgnoreCase)) { loaderType = "Forge"; loaderVersion = prop.Value.ToString(); }
+                    }
+                }
             }
             catch { }
         }
@@ -765,9 +762,13 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
                 var obj = JObject.Parse(await File.ReadAllTextAsync(cfManifestPath).ConfigureAwait(false));
                 packName = obj["name"]?.ToString() ?? packName;
                 mcVersion = obj["minecraft"]?["version"]?.ToString() ?? mcVersion;
-                var (detectedLoader, detectedVersion) = ModpackService.ReadCurseForgeLoader(obj["minecraft"]?["modLoaders"] as JArray, mcVersion);
-                loaderType = detectedLoader;
-                loaderVersion = detectedVersion ?? "Auto";
+                var loaderId = obj["minecraft"]?["modLoaders"]?.FirstOrDefault()?["id"]?.ToString();
+                if (!string.IsNullOrEmpty(loaderId) && loaderId.Contains('-'))
+                {
+                    var parts = loaderId.Split('-', 2);
+                    loaderType = char.ToUpper(parts[0][0]) + parts[0][1..];
+                    loaderVersion = parts[1];
+                }
             }
             catch { }
         }
@@ -860,7 +861,7 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
         });
     }
 
-    private static string ExtractLoaderVersion(string pathJson, string site, string selectedLoader, string minecraftVersion)
+    private static string ExtractLoaderVersion(string pathJson, string site, string selectedLoader)
     {
         if (!File.Exists(pathJson)) return "Auto";
         try
@@ -868,11 +869,6 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
             var jsonObj = JObject.Parse(File.ReadAllText(pathJson));
             if (site == "Modrinth" && jsonObj["dependencies"] is JObject deps)
             {
-                if (BabricService.IsLoader(selectedLoader))
-                {
-                    var (loader, version) = ModpackService.ReadModrinthLoader(deps, minecraftVersion);
-                    return BabricService.IsLoader(loader) ? version ?? "Auto" : "Auto";
-                }
                 foreach (var property in deps.Properties())
                 {
                     if (property.Name.Contains(selectedLoader, StringComparison.OrdinalIgnoreCase))
@@ -881,9 +877,10 @@ public partial class DownloadModpackDialogViewModel : ObservableObject, IDisposa
             }
             else if (site == "CurseForge" && jsonObj["minecraft"]?["modLoaders"] is JArray loadersArr)
             {
-                var (loader, version) = ModpackService.ReadCurseForgeLoader(loadersArr, minecraftVersion);
-                if (string.Equals(selectedLoader, loader, StringComparison.OrdinalIgnoreCase))
-                    return version ?? "Auto";
+                var loaderInfo = loadersArr.FirstOrDefault(l => l["id"]?.ToString().StartsWith(selectedLoader, StringComparison.OrdinalIgnoreCase) == true);
+                string? fullId = loaderInfo?["id"]?.ToString();
+                if (!string.IsNullOrEmpty(fullId) && fullId.Contains('-'))
+                    return fullId.Split('-')[1];
             }
         }
         catch { }

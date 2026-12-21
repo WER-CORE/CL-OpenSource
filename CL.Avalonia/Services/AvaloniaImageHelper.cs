@@ -60,20 +60,8 @@ public static class AvaloniaImageHelper
         {
             if (_bitmapCache.Count >= MaxCacheCapacity)
             {
-                string? oldestKey = null;
-                DateTime oldestAccess = default;
-                foreach (var kv in _bitmapCache)
-                {
-                    if (oldestKey == null || kv.Value.LastAccess < oldestAccess)
-                    {
-                        oldestKey = kv.Key;
-                        oldestAccess = kv.Value.LastAccess;
-                    }
-                }
-                if (oldestKey != null)
-                {
-                    _bitmapCache.Remove(oldestKey);
-                }
+                var oldestKey = _bitmapCache.OrderBy(kv => kv.Value.LastAccess).First().Key;
+                _bitmapCache.Remove(oldestKey);
             }
             _bitmapCache[key] = (bitmap, DateTime.UtcNow);
         }
@@ -180,7 +168,7 @@ public static class AvaloniaImageHelper
                         ? Bitmap.DecodeToWidth(stream, decodeWidth)
                         : new Bitmap(stream);
                 }
-                else if (localPath != path && File.Exists(path))
+                else if (File.Exists(path))
                 {
                     using var stream = File.OpenRead(path);
                     bitmap = decodeWidth > 0

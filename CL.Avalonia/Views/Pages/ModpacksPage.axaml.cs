@@ -65,32 +65,16 @@ public partial class ModPacksPage : UserControl
 
     public void SearchSystemModsTXT1_PreviewMouseDown(object? sender, PointerPressedEventArgs e) { }
 
-    public async void ImportTXT_MouseDown(object? sender, PointerPressedEventArgs? e)
+    public async void ImportTXT_MouseDown(object? sender, PointerPressedEventArgs e)
     {
         AvaloniaSoundService.Click();
         await OpenModpackDialogAsync<DownloadModpackDialog, DownloadModpackDialogViewModel>();
     }
 
-    public async void DowloadModPacks_MouseDown(object? sender, PointerPressedEventArgs? e)
+    public async void DowloadModPacks_MouseDown(object? sender, PointerPressedEventArgs e)
     {
         AvaloniaSoundService.Click();
         await OpenModpackDialogAsync<CreateModpackDialog, CreateModpackViewModel>();
-    }
-
-    private void ModpackAction_KeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key is not (Key.Enter or Key.Space)) return;
-        if (sender is not Control { Tag: string tag }) return;
-
-        e.Handled = true;
-        if (tag == "Import")
-        {
-            ImportTXT_MouseDown(sender, null);
-        }
-        else if (tag == "Create")
-        {
-            DowloadModPacks_MouseDown(sender, null);
-        }
     }
 
     private async System.Threading.Tasks.Task OpenModpackDialogAsync<TDialog, TViewModel>()
@@ -105,7 +89,7 @@ public partial class ModPacksPage : UserControl
             dialog.DataContext = sp.GetRequiredService<TViewModel>();
         }
 
-        await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
+        await dialog.ShowDialog(owner);
 
         if (DataContext is ModpacksPageViewModel vm)
         {

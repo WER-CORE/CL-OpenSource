@@ -9,7 +9,6 @@ using Avalonia.Markup.Xaml;
 using CL.Core.Interfaces;
 using CL.Core.Platform;
 using CL.Core.Services;
-using CL_CLegendary_Launcher_.Avalonia.Input.Gamepad;
 using CL_CLegendary_Launcher_.Avalonia.Services;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels;
 using CL_CLegendary_Launcher_.Avalonia.ViewModels.Dialogs;
@@ -34,14 +33,11 @@ public partial class App : Application
 
         PlatformPaths.MigrateLegacyAppData();
         SettingsManager.Load();
-        PreviewConsoleLogger.Info(
-            $"Settings loaded | LauncherPath={SettingsManager.Default.PathLacunher} | Theme={SettingsManager.Default.Them} | Language={SettingsManager.Default.LanguageCode}");
         CrashReportManager.ApplySettings(SettingsManager.Default.IsCrashReportingEnabled);
         CheckAndCreateDefaultPath();
 
         string initialLang = string.IsNullOrWhiteSpace(SettingsManager.Default.LanguageCode) ? "uk_UA" : SettingsManager.Default.LanguageCode;
         LocalizationManager.LoadLanguage(initialLang);
-        PreviewConsoleLogger.Info($"Localization loaded | Language={LocalizationManager.CurrentLanguage}");
 
         UrlOpener.ErrorHandler = (ex, target) =>
         {
@@ -55,7 +51,6 @@ public partial class App : Application
         };
 
         ServiceProvider = ConfigureServices();
-        PreviewConsoleLogger.Info($"Services initialized | Theme={SettingsManager.Default.Them}");
 
         ServiceLocator.Current.Initialize(ServiceProvider);
 
@@ -76,9 +71,6 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            desktop.ShutdownRequested += (_, _) => ShutdownGamepadService();
-            desktop.Exit += (_, _) => ShutdownGamepadService();
-            RegisterGlobalVirtualizedListRefreshHandlers();
 
             desktop.MainWindow = new LoadScreenWindow
             {
@@ -87,77 +79,6 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
-    }
-
-    public void ShutdownGamepadService()
-    {
-        try
-        {
-            ServiceProvider?.GetService<GamepadInputService>()?.Dispose();
-        }
-        catch
-        {
-        }
-    }
-
-    private readonly System.Collections.Generic.HashSet<ItemsControl> _pendingListBoxRefreshes = new();
-
-    private void RegisterGlobalVirtualizedListRefreshHandlers()
-    {
-        try
-        {
-            Control.SizeChangedEvent.AddClassHandler<ItemsControl>((itemsControl, _) =>
-            {
-                ScheduleVirtualizedListBoxRefresh(itemsControl);
-            });
-
-            Window.WindowStateProperty.Changed.AddClassHandler<Window>((window, _) =>
-            {
-                global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                {
-                    if (!window.IsVisible) return;
-                    foreach (Visual desc in window.GetVisualDescendants())
-                    {
-                        if (desc is ItemsControl ic)
-                        {
-                            ScheduleVirtualizedListBoxRefresh(ic);
-                        }
-                    }
-                }, global::Avalonia.Threading.DispatcherPriority.Loaded);
-            });
-        }
-        catch
-        {
-        }
-    }
-
-    private void ScheduleVirtualizedListBoxRefresh(ItemsControl itemsControl)
-    {
-        if (!_pendingListBoxRefreshes.Add(itemsControl))
-        {
-            return;
-        }
-
-        global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-        {
-            _pendingListBoxRefreshes.Remove(itemsControl);
-            if (!itemsControl.IsVisible || !itemsControl.IsAttachedToVisualTree()) return;
-            if (itemsControl.ItemsPanelRoot is not VirtualizingStackPanel vsp) return;
-
-            vsp.InvalidateMeasure();
-            vsp.InvalidateArrange();
-            itemsControl.InvalidateMeasure();
-            itemsControl.InvalidateArrange();
-
-            ScrollViewer? sv = itemsControl.FindDescendantOfType<ScrollViewer>()
-                ?? itemsControl.FindAncestorOfType<ScrollViewer>();
-            if (sv != null)
-            {
-                sv.InvalidateMeasure();
-                sv.InvalidateArrange();
-                sv.InvalidateVisual();
-            }
-        }, global::Avalonia.Threading.DispatcherPriority.Loaded);
     }
 
     private void RegisterGlobalSoundHandlers()
@@ -184,9 +105,11 @@ public partial class App : Application
             }, handledEventsToo: true);
             InputElement.PointerPressedEvent.AddClassHandler<Control>((ctrl, e) =>
             {
-                if (ctrl.Cursor != null &&
-                    ctrl is not (Button or ListBoxItem or ComboBoxItem) &&
-                    e.GetCurrentPoint(ctrl).Properties.IsLeftButtonPressed &&
+                if (e.GetCurrentPoint(ctrl).Properties.IsLeftButtonPressed &&
+                    ctrl is not Button &&
+                    ctrl is not ListBoxItem &&
+                    ctrl is not ComboBoxItem &&
+                    ctrl.Cursor != null &&
                     ctrl.FindAncestorOfType<Button>() == null &&
                     ctrl.FindAncestorOfType<ListBoxItem>() == null &&
                     ctrl.FindAncestorOfType<ComboBoxItem>() == null)
@@ -205,16 +128,10 @@ public partial class App : Application
         var services = new ServiceCollection();
 
         services.AddSingleton<IDispatcherService, AvaloniaDispatcherService>();
-        services.AddSingleton<IAppFileDialogService, AppFileDialogService>();
         services.AddSingleton<IDialogService, AvaloniaDialogService>();
         services.AddSingleton<IMainWindowController, AvaloniaWindowController>();
         services.AddSingleton<ITaskProgressService, AvaloniaProgressService>();
         services.AddSingleton<ISoundService, AvaloniaSoundService>();
-        services.AddSingleton<IGamepadBackend, Sdl3GamepadBackend>();
-        services.AddSingleton<FocusScopeTrap>();
-        services.AddSingleton<ControlActivator>();
-        services.AddSingleton<GamepadNavigationRouter>();
-        services.AddSingleton<GamepadInputService>();
         services.AddSingleton<AvaloniaThemeService>();
         services.AddSingleton<ScreenshotService>();
 

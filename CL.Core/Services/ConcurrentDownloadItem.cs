@@ -5,11 +5,11 @@ namespace CL.Core.Services
 {
     public class ConcurrentDownloadItem : INotifyPropertyChanged
     {
-        private string _fileName = string.Empty;
+        private string _fileName;
         private int _progress;
-        private string _status = string.Empty;
+        private string _status;
 
-        public string Id { get; set; } = string.Empty;
+        public string Id { get; set; }
 
         public string FileName
         {
@@ -50,9 +50,9 @@ namespace CL.Core.Services
             }
         }
 
-        public event PropertyChangedEventHandler? PropertyChanged;
+        public event PropertyChangedEventHandler PropertyChanged;
 
-        protected virtual void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        protected virtual void OnPropertyChanged([CallerMemberName] string propertyName = null)
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }

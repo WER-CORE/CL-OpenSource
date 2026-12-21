@@ -196,16 +196,9 @@ public class AvaloniaThemeService
         UpdateBrush(resources, "SubtleBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
         UpdateBrush(resources, "InputBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.24);
         UpdateBrush(resources, "SubtleHoverBrush", isLightSurface ? Colors.Black : Colors.White, 0.10);
-        UpdateBrush(resources, "SubtleHighlightBrush", isLightSurface ? Colors.Black : Colors.White, 0.08);
         UpdateBrush(resources, "SubtlePressedBrush", isLightSurface ? Colors.Black : Colors.White, 0.18);
         UpdateBrush(resources, "ModalScrimBrush", Colors.Black, isLightSurface ? 0.35 : 0.55);
         UpdateResource(resources, "LinkForegroundBrush", isLightSurface ? "#FF1D4ED8" : "#FF60A5FA");
-        UpdateResource(resources, "MenuFlyoutPresenterBackground", config.SectionColor);
-        UpdateResource(resources, "FlyoutPresenterBackground", config.SectionColor);
-        UpdateResource(resources, "ComboBoxDropDownBackground", config.SectionColor);
-        UpdateBrush(resources, "MenuFlyoutPresenterBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
-        UpdateBrush(resources, "FlyoutPresenterBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
-        UpdateBrush(resources, "ComboBoxDropDownBorderBrush", isLightSurface ? Colors.Black : Colors.White, 0.16);
 
         if (Color.TryParse(NormalizeHex(config.SectionColor), out var secColor))
         {
@@ -354,8 +347,8 @@ public class AvaloniaThemeService
 
         if (owner is { IsVisible: true })
         {
-            await ModalDialogHelper.ShowModalDialogAsync(dialog, owner);
-            if (dialog.DialogResult)
+            bool result = await dialog.ShowDialog<bool>(owner);
+            if (result)
             {
                 var c = dialog.SelectedColor;
                 return $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";

@@ -17,10 +17,7 @@ namespace CL.Core.Platform
         public void Register<TInterface, TImplementation>(TImplementation implementation)
             where TImplementation : TInterface
         {
-            if (implementation != null)
-            {
-                _services[typeof(TInterface)] = implementation;
-            }
+            _services[typeof(TInterface)] = implementation;
         }
         public void Initialize(IServiceProvider provider)
         {

@@ -12,35 +12,35 @@ namespace CL.Core.Services
     public class PatchNotesResponse
     {
         [JsonPropertyName("entries")]
-        public List<PatchNoteEntry> Entries { get; set; } = new();
+        public List<PatchNoteEntry> Entries { get; set; }
     }
     public class FullPatchNote
     {
         [JsonPropertyName("body")]
-        public string Body { get; set; } = string.Empty;
+        public string Body { get; set; }
     }
     public class PatchNoteEntry
     {
         [JsonPropertyName("title")]
-        public string Title { get; set; } = string.Empty;
+        public string Title { get; set; }
 
         [JsonPropertyName("version")]
-        public string Version { get; set; } = string.Empty;
+        public string Version { get; set; }
 
         [JsonPropertyName("type")]
-        public string Type { get; set; } = string.Empty;
+        public string Type { get; set; }
 
         [JsonPropertyName("shortText")]
-        public string ShortText { get; set; } = string.Empty;
+        public string ShortText { get; set; }
 
         [JsonPropertyName("contentPath")]
-        public string ContentPath { get; set; } = string.Empty;
+        public string ContentPath { get; set; }
     }
     public class ChangelogService
     {
         private const string BASE_URL = "https://launchercontent.mojang.com/v2/";
         private const string PATCH_NOTES_URL = BASE_URL + "javaPatchNotes.json";
-        public async Task<string?> GetFullChangelogMarkdownAsync(string targetVersion)
+        public async Task<string> GetFullChangelogMarkdownAsync(string targetVersion)
         {
             try
             {

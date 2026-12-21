@@ -62,8 +62,7 @@ namespace CL.Core.Services
                 try
                 {
                     var req = ReadJavaRequirement(versionJsonPath);
-                    if (req.UsesLegacyFix || (BabricService.GetLoaderVersion(versionId) != null &&
-                        BabricService.IsBabricProfile(versionJsonPath)))
+                    if (req.UsesLegacyFix)
                         return true;
                 }
                 catch
@@ -75,7 +74,7 @@ namespace CL.Core.Services
                 return false;
 
             string id = versionId.Trim().ToLowerInvariant();
-            if (BabricService.IsProfileName(id) || id.StartsWith("rd-") ||
+            if (id.StartsWith("rd-") ||
                 id.StartsWith("c0.") ||
                 id.StartsWith("in-") ||
                 id.StartsWith("inf-") ||
@@ -105,12 +104,6 @@ namespace CL.Core.Services
             int minVersion = root["javaVersion"]?["minVersion"]?.Value<int?>() ?? 5;
             int advisedMax = root["javaVersion"]?["advisedMaxVersion"]?.Value<int?>() ?? 8;
             string? component = root["javaVersion"]?["component"]?.ToString();
-            if (BabricService.IsBabricProfile(root))
-            {
-                major = BabricService.PreferredJavaMajor;
-                minVersion = 8;
-                advisedMax = BabricService.MaxJavaMajor;
-            }
 
             bool hasJvmLegacyMergeSort = false;
             if (root["arguments"]?["jvm"] is JArray jvmArgs)

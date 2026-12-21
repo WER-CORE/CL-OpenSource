@@ -35,7 +35,6 @@ namespace CL.Core.Services
         Optifine,
         NeoForge,
         LiteLoader,
-        Babric,
     }
 
     public class GameLaunchService
@@ -82,7 +81,7 @@ namespace CL.Core.Services
             return SettingsManager.Default.OfflineModLauncher || !NetworkInterface.GetIsNetworkAvailable();
         }
 
-        internal static bool IsAutoLoaderVersion(string? loaderVersion)
+        private static bool IsAutoLoaderVersion(string? loaderVersion)
         {
             return string.IsNullOrWhiteSpace(loaderVersion) ||
                    loaderVersion.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ||
@@ -103,21 +102,15 @@ namespace CL.Core.Services
                 return null;
             }
 
-            string candidate = ResolveLoaderVersionName(loaderType, mcVersion, loaderVersion);
+            string candidate = GetOfflineVersionName(loaderType, mcVersion, loaderVersion);
             return HistoricalVersionInstallerService.IsVersionInstalled(candidate, path) ? candidate : null;
         }
 
-        public static string? ResolveOfflineBabricVersion(string mcVersion, string? loaderVersion, MinecraftPath path) =>
-            BabricService.FindInstalledProfile(path, mcVersion, loaderVersion);
+        private string GetOfflineVersionName(LoaderType loaderType, string mcVersion, string? loaderVersion)
+            => ResolveLoaderVersionName(loaderType, mcVersion, loaderVersion);
 
         public static string ResolveLoaderVersionName(LoaderType loaderType, string mcVersion, string? loaderVersion)
         {
-            if (loaderType == LoaderType.Babric)
-            {
-                string? selectedLoader = BabricService.GetLoaderVersion(mcVersion) ?? loaderVersion?.Trim();
-                return BabricService.GetProfileName(selectedLoader ?? "Auto");
-            }
-
             if (mcVersion.Contains("optifine", StringComparison.OrdinalIgnoreCase) ||
                 mcVersion.Contains("forge", StringComparison.OrdinalIgnoreCase) ||
                 mcVersion.Contains("fabric", StringComparison.OrdinalIgnoreCase) ||
@@ -228,6 +221,7 @@ namespace CL.Core.Services
 
             try
             {
+                System.Net.ServicePointManager.DefaultConnectionLimit = 256;
                 var path = new MinecraftPath(SettingsManager.Default.PathLacunher);
                 var httpClient = WebHelper.Client;
                 int safeThreads = Math.Clamp(Environment.ProcessorCount * 2, 4, 16);
@@ -255,7 +249,7 @@ namespace CL.Core.Services
                     instLauncher.FileProgressChanged += (sender, args) =>
                     {
                         int fileProgress = args.TotalTasks > 0 ? (int)((double)args.ProgressedTasks / args.TotalTasks * 100) : 0;
-                        dowloadProgress.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name ?? string.Empty);
+                        dowloadProgress.UpdateFileTaskProgress(args.TotalTasks, args.ProgressedTasks, args.Name);
                         dowloadProgress.UpdateVersionProgress(fileProgress, versionLabel);
                     };
 
@@ -273,9 +267,7 @@ namespace CL.Core.Services
 
                 if (config.IsOffline)
                 {
-                    versionName = loaderType == LoaderType.Babric
-                        ? ResolveOfflineBabricVersion(minecraftVersion, loaderVersion, path) ?? string.Empty
-                        : ResolveLoaderVersionName(loaderType, minecraftVersion, loaderVersion);
+                    versionName = GetOfflineVersionName(loaderType, minecraftVersion, loaderVersion);
                     if (!HistoricalVersionInstallerService.IsVersionInstalled(versionName, path))
                     {
                         ServiceLocator.Current.GetService<IDialogService>().ShowMessage(
@@ -303,15 +295,7 @@ namespace CL.Core.Services
                         return;
                     }
                 }
-                if (loaderType == LoaderType.Babric)
-                {
-                    minecraftVersion = BabricService.MinecraftVersion;
-                    loaderVersion = BabricService.GetLoaderVersion(versionName);
-                    ActiveMinecraftVersion = minecraftVersion;
-                    ActiveLoaderVersion = loaderVersion;
-                }
-
-                var launchOption = CreateLaunchOptions(config, versionName, loaderType);
+                var launchOption = CreateLaunchOptions(config, versionName);
                 string versionJsonPath = Path.Combine(path.Versions, versionName, $"{versionName}.json");
                 bool isHistorical = HistoricalLaunchCompatibilityService.IsHistoricalVersion(versionName, versionJsonPath);
                 HistoricalLaunchCompatibilityService.LastDiagnosticSummary = null;
@@ -319,18 +303,12 @@ namespace CL.Core.Services
                 string? historicalGameDir = null;
                 if (isHistorical)
                 {
-                    string directoryId = loaderType == LoaderType.Babric ? $"babric-{minecraftVersion}" : versionName;
-                    historicalGameDir = HistoricalLaunchCompatibilityService.ResolveHistoricalGameDirectory(path.BasePath, directoryId);
-                    ActiveGamePath = historicalGameDir;
+                    historicalGameDir = HistoricalLaunchCompatibilityService.ResolveHistoricalGameDirectory(path.BasePath, versionName);
                     if (HistoricalLaunchCompatibilityService.DetectModernOptionsConflict(path.BasePath))
                     {
                         System.Diagnostics.Trace.WriteLine($"[LegacyLaunch] Виявлено сучасний options.txt у {path.BasePath}; історичні налаштування ізольовано в {historicalGameDir}");
                     }
 
-                }
-
-                if (isHistorical && loaderType != LoaderType.Babric)
-                {
                     var javaReq = HistoricalLaunchCompatibilityService.ReadJavaRequirement(versionJsonPath, path.Library);
                     var currentOs = HistoricalLaunchCompatibilityService.GetCurrentOSPlatform();
                     var currentArch = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture;
@@ -454,9 +432,6 @@ namespace CL.Core.Services
 
                 ServiceLocator.Current.GetService<IMainWindowController>().SetPlayButtonText(LocalizationManager.GetString("GameLaunch.LaunchStarting", "ЗАПУСК..."));
 
-                if (loaderType == LoaderType.Babric && historicalGameDir != null)
-                    await BabricService.PrepareGameDirectoryAsync(path, historicalGameDir, launchOption, token);
-
                 Process process = await BuildGameProcessAsync(
                     launcher,
                     versionName,
@@ -473,9 +448,7 @@ namespace CL.Core.Services
                         process.StartInfo,
                         versionName,
                         $"Minecraft {versionName}",
-                        historicalGameDirectory: loaderType == LoaderType.Babric ? null : historicalGameDir);
-                    if (loaderType == LoaderType.Babric && historicalGameDir != null)
-                        process.StartInfo.WorkingDirectory = historicalGameDir;
+                        historicalGameDirectory: historicalGameDir);
                 }
                 ServiceLocator.Current.GetService<IDispatcherService>().Invoke(() =>
                 {
@@ -484,9 +457,6 @@ namespace CL.Core.Services
                 });
 
                 await DiscordController.UpdatePresence(string.Format(LocalizationManager.GetString("DiscordRPC.PlayingVersion", "Грає версію {0}"), versionName), resetTimer: true);
-
-                PreviewConsoleLogger.Info(
-                    $"Launching Minecraft | Version={versionName} | Loader={loaderType} ({loaderVersion ?? "none"}) | RAM={config.MaximumRamMb}MB | Java={process.StartInfo.FileName}");
 
                 token.ThrowIfCancellationRequested();
 
@@ -515,7 +485,7 @@ namespace CL.Core.Services
                     action["ip"] = config.ServerIp;
                     action["port"] = config.ServerPort.ToString();
                     action["loader"] = loaderName.ToLower();
-                    action["loaderVersion"] = loaderVersion ?? string.Empty;
+                    action["loaderVersion"] = loaderVersion;
                 }
                 else
                 {
@@ -523,7 +493,7 @@ namespace CL.Core.Services
                     action["name"] = loaderName;
                     action["version"] = minecraftVersion;
                     action["loader"] = loaderName.ToLower();
-                    action["loaderVersion"] = loaderVersion ?? string.Empty;
+                    action["loaderVersion"] = loaderVersion;
                 }
 
                 if (SettingsManager.Default.EnableMod_LatestActions) { await _lastActionService.AddLastActionAsync(action); }
@@ -618,15 +588,15 @@ namespace CL.Core.Services
                 ServiceLocator.Current.GetService<IDispatcherService>().Invoke(() =>
                 {
                     ServiceLocator.Current.GetService<IMainWindowController>().SetInstallVersionOnPlay(false);
-                    var settings = SettingsManager.Default;
-                    string? displayVersion = settings.LastSelectedType switch
+                    string savedTypeStr = SettingsManager.Default.LastSelectedType.ToString();
+                    if (SettingsManager.Default.LastSelectedType == 5 && !string.IsNullOrEmpty(SettingsManager.Default.LastSelectedModVersion))
                     {
-                        BabricService.HomeSelectionType => $"Babric {BabricService.MinecraftVersion}",
-                        5 when !string.IsNullOrEmpty(settings.LastSelectedModVersion) => settings.LastSelectedModVersion,
-                        _ => settings.LastSelectedVersion
-                    };
-                    ServiceLocator.Current.GetService<IMainWindowController>().SetPlayButtonText(string.Format(
-                        LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), displayVersion));
+                        ServiceLocator.Current.GetService<IMainWindowController>().SetPlayButtonText(string.Format(LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), SettingsManager.Default.LastSelectedModVersion));
+                    }
+                    else
+                    {
+                        ServiceLocator.Current.GetService<IMainWindowController>().SetPlayButtonText(string.Format(LocalizationManager.GetString("GameLaunch.PlayBtnPlayIn", "ГРАТИ В ({0})"), SettingsManager.Default.LastSelectedVersion));
+                    }
                     if (dowloadProgress.IsLoaded) dowloadProgress.CloseProgressWindow(launchCts);
                 });
                 ReleasePreparationOnce();
@@ -675,20 +645,7 @@ namespace CL.Core.Services
                 };
             }
 
-            Process process;
-            string profilePath = Path.Combine(launcher.MinecraftPath.Versions, versionName, $"{versionName}.json");
-            if (BabricService.GetLoaderVersion(versionName) != null && BabricService.IsBabricProfile(profilePath))
-            {
-                BabricService.ConfigureJava(launcher.MinecraftPath, profilePath, launchOption);
-                BabricService.ConfigureServer(launchOption, serverIp, serverPort);
-                var source = await processLauncher.GetVersionAsync(versionName, cancellationToken);
-                var version = BabricService.PrepareLaunchVersion(source, launcher.MinecraftPath, launchOption);
-                process = processLauncher.BuildProcess(version, launchOption);
-            }
-            else
-            {
-                process = await processLauncher.BuildProcessAsync(versionName, launchOption, cancellationToken);
-            }
+            var process = await processLauncher.BuildProcessAsync(versionName, launchOption, cancellationToken);
             if (!string.IsNullOrEmpty(serverIp))
             {
                 EnsureServerConnectionArguments(process, serverIp, serverPort, minecraftVersion);
@@ -761,9 +718,6 @@ namespace CL.Core.Services
         {
             token.ThrowIfCancellationRequested();
 
-            if (loaderType == LoaderType.Babric)
-                return await new BabricService().InstallAsync(mcVersion, loaderVersion, launcher, token);
-
             string? preinstalled = TryGetPreinstalledVersionName(loaderType, mcVersion, loaderVersion, launcher.MinecraftPath);
             if (!string.IsNullOrEmpty(preinstalled))
             {
@@ -774,7 +728,7 @@ namespace CL.Core.Services
             {
                 case LoaderType.Forge:
                     var forge = new NoAdForgeInstaller(launcher);
-                    string forgeVersionName = await forge.Install(mcVersion, loaderVersion ?? string.Empty, new CmlLib.Core.Installer.Forge.ForgeInstallOptions { CancellationToken = token });
+                    string forgeVersionName = await forge.Install(mcVersion, loaderVersion, new CmlLib.Core.Installer.Forge.ForgeInstallOptions { CancellationToken = token });
                     await EnsureVersionFilesInstalledAsync(forgeVersionName, launcher, token);
                     return forgeVersionName;
 
@@ -802,7 +756,7 @@ namespace CL.Core.Services
 
                 case LoaderType.NeoForge:
                     var neoForge = new NoAdNeoForgeInstaller(launcher);
-                    string neoForgeVersionName = await neoForge.Install(mcVersion, loaderVersion ?? string.Empty, new CmlLib.Core.Installer.NeoForge.Installers.NeoForgeInstallOptions { CancellationToken = token });
+                    string neoForgeVersionName = await neoForge.Install(mcVersion, loaderVersion, new CmlLib.Core.Installer.NeoForge.Installers.NeoForgeInstallOptions { CancellationToken = token });
                     await EnsureVersionFilesInstalledAsync(neoForgeVersionName, launcher, token);
                     return neoForgeVersionName;
 
@@ -922,7 +876,7 @@ namespace CL.Core.Services
             }
         }
 
-        public MLaunchOption CreateLaunchOptions(LaunchConfiguration config, string versionName = "", LoaderType loaderType = LoaderType.Vanilla)
+        public MLaunchOption CreateLaunchOptions(LaunchConfiguration config, string versionName = "")
         {
             var baseOptions = new MLaunchOption
             {
@@ -940,7 +894,7 @@ namespace CL.Core.Services
                 baseOptions.JavaPath = config.JavaPath;
             }
             bool isHistoricalOffline = config.AccountType == AccountType.Offline &&
-                                       (loaderType == LoaderType.Babric || HistoricalLaunchCompatibilityService.IsHistoricalVersion(versionName));
+                                       HistoricalLaunchCompatibilityService.IsHistoricalVersion(versionName);
             if (!isHistoricalOffline && config.AccountType != AccountType.LittleSkin && config.AllowOfflineLan && (config.AccountType == AccountType.Offline || config.JoinServer))
             {
 
@@ -989,7 +943,7 @@ namespace CL.Core.Services
             }
             if (!string.IsNullOrEmpty(versionName))
             {
-                string? proxyPort = GetProxyPort(versionName);
+                string proxyPort = GetProxyPort(versionName);
                 if (proxyPort != null)
                 {
                     var argsList = baseOptions.ExtraJvmArguments != null
@@ -1013,7 +967,7 @@ namespace CL.Core.Services
             }
         }
 
-        public static string? GetProxyPort(string? version)
+        public static string GetProxyPort(string version)
         {
             if (string.IsNullOrWhiteSpace(version)) return null;
             version = version.Trim().ToLowerInvariant();

@@ -386,11 +386,11 @@ public partial class CL_MainViewModel : ObservableObject
             ScreenWidth = width,
             ScreenHeight = height,
             IsFullscreen = settings.FullScreen,
-            Session = AccountService?.CurrentSession ?? new(),
+            Session = AccountService?.CurrentSession,
             AccountType = AccountService?.CurrentProfile?.TypeAccount ?? AccountType.Offline,
-            ServerIp = serverIp ?? string.Empty,
+            ServerIp = serverIp,
             ServerPort = serverPort,
-            ServerName = serverName ?? string.Empty
+            ServerName = serverName
         };
     }
 

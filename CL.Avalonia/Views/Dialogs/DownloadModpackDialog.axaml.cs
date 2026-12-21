@@ -12,41 +12,19 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Dialogs;
 
 public partial class DownloadModpackDialog : Window
 {
-    private DownloadModpackDialogViewModel? _boundVm;
-
     public DownloadModpackDialog()
     {
         InitializeComponent();
         this.EnableAutoMemoryCleanup();
         DataContextChanged += OnDataContextChanged;
-        Closed += OnClosed;
     }
 
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
-        if (_boundVm != null)
+        if (DataContext is DownloadModpackDialogViewModel vm)
         {
-            _boundVm.ScrollToTopRequested -= ScrollModpacksToTop;
-            _boundVm.CloseAction = null;
-            _boundVm = null;
-        }
-
-        _boundVm = DataContext as DownloadModpackDialogViewModel;
-
-        if (_boundVm != null)
-        {
-            _boundVm.CloseAction = Close;
-            _boundVm.ScrollToTopRequested += ScrollModpacksToTop;
-        }
-    }
-
-    private void OnClosed(object? sender, EventArgs e)
-    {
-        if (_boundVm != null)
-        {
-            _boundVm.ScrollToTopRequested -= ScrollModpacksToTop;
-            _boundVm.CloseAction = null;
-            _boundVm = null;
+            vm.CloseAction = Close;
+            vm.ScrollToTopRequested += ScrollModpacksToTop;
         }
     }
 

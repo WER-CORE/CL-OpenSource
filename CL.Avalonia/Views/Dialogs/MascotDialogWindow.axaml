@@ -7,39 +7,9 @@
         CanResize="False" WindowStartupLocation="CenterOwner" Topmost="True" ShowInTaskbar="False">
 
     <Window.Styles>
-        <Style Selector="Button.close-btn">
-            <Setter Property="BorderThickness" Value="0"/>
-        </Style>
         <Style Selector="Button.close-btn:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#C42B1C"/>
             <Setter Property="Foreground" Value="White"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible">
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button.close-btn:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button#BtnCancel:focus-visible">
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button#BtnCancel:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button#BtnOK:focus-visible">
-            <Setter Property="FocusAdorner" Value="{x:Null}"/>
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
-        </Style>
-        <Style Selector="Window.gamepad-nav Button#BtnOK:focus-visible /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="BorderThickness" Value="2"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}"/>
         </Style>
         <Style Selector="Window">
             <Style.Animations>
@@ -101,7 +71,6 @@
                              FontFamily="{DynamicResource AppFontFamily}" FontSize="14"
                              Foreground="{DynamicResource MainForegroundBrush}" TextWrapping="Wrap"
                              Grid.Row="1" VerticalAlignment="Center" IsReadOnly="True"
-                             Focusable="False" IsTabStop="False"
                              Background="Transparent" BorderThickness="0"
                              SelectionBrush="{DynamicResource MainBackgroundProgressBar}"
                              Height="141" ScrollViewer.VerticalScrollBarVisibility="Visible"/>
@@ -168,7 +137,7 @@
                     </StackPanel>
                 </Grid>
                 <Button Classes="close-btn" Click="BtnCancel_Click"
-                        Background="Transparent"
+                        Background="Transparent" BorderThickness="0"
                         Foreground="{DynamicResource MainForegroundBrush}"
                         Width="35" Height="30" Padding="0" Cursor="Hand"
                         HorizontalAlignment="Right" VerticalAlignment="Top"

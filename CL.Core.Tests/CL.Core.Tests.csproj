@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
     <AssemblyName>CL.Core.Tests</AssemblyName>
     <Nullable>enable</Nullable>
     <NoWarn>$(NoWarn);CA2252;CA1416</NoWarn>
@@ -14,22 +14,10 @@
     <ProjectReference Include="..\CL.Core\CL.Core.csproj" />
     <Compile Include="..\CL.Avalonia\Services\ChannelStrictGithubSource.cs" Link="Velopack\ChannelStrictGithubSource.cs" />
     <Compile Include="..\CL.Avalonia\Services\LauncherUpdateCoordinator.cs" Link="Velopack\LauncherUpdateCoordinator.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\UiNavAction.cs" Link="Gamepad\UiNavAction.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadDeviceInfo.cs" Link="Gamepad\GamepadDeviceInfo.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadMappingConfig.cs" Link="Gamepad\GamepadMappingConfig.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadSnapshot.cs" Link="Gamepad\GamepadSnapshot.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\IGamepadBackend.cs" Link="Gamepad\IGamepadBackend.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadRepeatState.cs" Link="Gamepad\GamepadRepeatState.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\FocusScopeStack.cs" Link="Gamepad\FocusScopeStack.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\WindowFocusStack.cs" Link="Gamepad\WindowFocusStack.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadNavigationHelpers.cs" Link="Gamepad\GamepadNavigationHelpers.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadKeyboardState.cs" Link="Gamepad\GamepadKeyboardState.cs" />
-    <Compile Include="..\CL.Avalonia\Input\Gamepad\GamepadInputGate.cs" Link="Gamepad\GamepadInputGate.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="System.Text.Json" Version="11.0.1" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">

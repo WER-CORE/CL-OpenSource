@@ -169,7 +169,6 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Controls
                 if (!eulaAccepted)
                 {
                     DiscordController.Deinitialize();
-                    try { (Application.Current as App)?.ShutdownGamepadService(); } catch { }
                     Environment.Exit(0);
                     return;
                 }
@@ -183,7 +182,6 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Controls
                 string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs", "crash-report.txt");
                 try { Directory.CreateDirectory(Path.GetDirectoryName(logPath)!); File.WriteAllText(logPath, errorDetails); } catch { }
 
-                try { (Application.Current as App)?.ShutdownGamepadService(); } catch { }
                 Environment.Exit(1);
             }
         }
@@ -200,7 +198,7 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Controls
                 {
                     await Task.WhenAll(availableLangs.Select(lang => LocalizationFetcher.DownloadLanguageAsync(lang)));
                 }
-                LocalizationManager.LoadLanguage(SettingsManager.Default.LanguageCode ?? string.Empty);
+                LocalizationManager.LoadLanguage(SettingsManager.Default.LanguageCode);
                 ViewModel.StatusText = LocalizationManager.GetString("LoadScreen.LoadingText", "Завантаження ресурсів...");
             }
             catch { }

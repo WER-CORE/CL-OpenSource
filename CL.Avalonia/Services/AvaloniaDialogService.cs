@@ -1,8 +1,9 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CL.Core.Interfaces;
 using CL.Core.Models;
@@ -12,13 +13,10 @@ namespace CL_CLegendary_Launcher_.Avalonia.Services;
 
 public class AvaloniaDialogService : IDialogService
 {
-    private readonly IAppFileDialogService? _fileDialogService;
-
     public static AvaloniaDialogService? Current { get; private set; }
 
-    public AvaloniaDialogService(IAppFileDialogService? fileDialogService = null)
+    public AvaloniaDialogService()
     {
-        _fileDialogService = fileDialogService;
         Current = this;
     }
 
@@ -81,51 +79,42 @@ public class AvaloniaDialogService : IDialogService
         }
     }
 
-    public Task<string?> OpenFileDialogAsync(string title, string filter)
+    public async Task<string?> OpenFileDialogAsync(string title, string filter)
     {
-        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
-        return picker.PickFileAsync(null, title, ParseFilters(filter));
-    }
-
-    public Task<string?> OpenFolderDialogAsync(string title)
-    {
-        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
-        return picker.PickFolderAsync(null, title);
-    }
-
-    public Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension)
-    {
-        IAppFileDialogService picker = _fileDialogService ?? AppFileDialogService.Current;
-        return picker.SaveFileAsync(null, title, defaultFileName, extension);
-    }
-
-    private static IReadOnlyList<AppFileTypeFilter>? ParseFilters(string? filter)
-    {
-        if (string.IsNullOrWhiteSpace(filter)) return null;
-
-        var result = new List<AppFileTypeFilter>();
-        string[] parts = filter.Split('|', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length >= 2)
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
         {
-            for (int i = 0; i + 1 < parts.Length; i += 2)
-            {
-                string[] patterns = parts[i + 1].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                if (patterns.Length > 0)
-                {
-                    result.Add(new AppFileTypeFilter(parts[i].Trim(), patterns));
-                }
-            }
+            var storage = desktop.MainWindow.StorageProvider;
+            var result = await storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, AllowMultiple = false });
+            return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
         }
-        else
-        {
-            string[] patterns = filter.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (patterns.Length > 0)
-            {
-                result.Add(new AppFileTypeFilter("Files", patterns));
-            }
-        }
+        return null;
+    }
 
-        return result.Count > 0 ? result : null;
+    public async Task<string?> OpenFolderDialogAsync(string title)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        {
+            var storage = desktop.MainWindow.StorageProvider;
+            var result = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title, AllowMultiple = false });
+            return StorageItemHelper.TryGetSafeLocalPath(result?.FirstOrDefault());
+        }
+        return null;
+    }
+
+    public async Task<string?> SaveFileDialogAsync(string title, string defaultFileName, string extension)
+    {
+        if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null)
+        {
+            var storage = desktop.MainWindow.StorageProvider;
+            var result = await storage.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = title,
+                SuggestedFileName = defaultFileName,
+                DefaultExtension = extension
+            });
+            return StorageItemHelper.TryGetSafeLocalPath(result);
+        }
+        return null;
     }
 
     #region Static Facades

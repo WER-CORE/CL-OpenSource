@@ -114,7 +114,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         ApplyLocalization();
         LoadVariableCurrentPack();
         LoadQueueFromJson();
-        _ = UpdateModsListAsync();
+        UpdateModsListAsync();
     }
 
     public void ApplyLocalization()
@@ -334,9 +334,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
 
             var compatible = versions.Where(v =>
                 (v.GameVersions.Contains(SelectedVersion) || v.GameVersions.Count == 0) &&
-                (SelectMod != 0 || (BabricService.IsLoader(LoaderNow)
-                    ? ModDownloadService.IsBabricModVersion(v)
-                    : IsLoaderCompatible(v.Loaders, LoaderNow)))
+                (SelectMod != 0 || IsLoaderCompatible(v.Loaders, LoaderNow))
             ).ToList();
 
             if (compatible.Count > 0)
@@ -393,7 +391,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
     private void Search()
     {
         CurrentPage = 0;
-        _ = UpdateModsListAsync();
+        UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -405,7 +403,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         IsCurseForgeSelected = false;
         SiteDownload = "Modrinth";
         CurrentPage = 0;
-        _ = UpdateModsListAsync();
+        UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -417,7 +415,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         IsCurseForgeSelected = true;
         SiteDownload = "CurseForge";
         CurrentPage = 0;
-        _ = UpdateModsListAsync();
+        UpdateModsListAsync();
     }
 
     [RelayCommand]
@@ -428,7 +426,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         {
             CurrentPage--;
             ScrollToTopRequested?.Invoke();
-            _ = UpdateModsListAsync();
+            UpdateModsListAsync();
         }
     }
 
@@ -438,7 +436,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
         AvaloniaSoundService.Click();
         CurrentPage++;
         ScrollToTopRequested?.Invoke();
-        _ = UpdateModsListAsync();
+        UpdateModsListAsync();
     }
 
     partial void OnSearchQueryChanged(string value)
@@ -477,7 +475,7 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
             ProjectId = CurrentlySelectingMod.ProjectId,
             FileId = currentFileId,
             Loader = CurrentLoaderVersion,
-            Version = SelectedVersion ?? string.Empty,
+            Version = SelectedVersion,
             Url = _fileUrlDownload[SelectedModVersionIndex],
             LoaderType = LoaderNow,
             Type = SelectMod switch { 0 => "mod", 1 => "resourcepack", 2 => "shader", 3 => "map", _ => "mod" },
@@ -649,23 +647,16 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
             return;
         }
 
-        if (global::Avalonia.Application.Current is not App app
-            || app.ApplicationLifetime is not global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
-            || app.ServiceProvider == null)
-        {
-            return;
-        }
+        var app = (App)global::Avalonia.Application.Current!;
+        var desktop = (global::Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)app.ApplicationLifetime!;
 
         var progressDialog = new Views.Dialogs.DownloadProgressDialog();
-        var progressVm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadProgressViewModel>(app.ServiceProvider);
+        var progressVm = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<DownloadProgressViewModel>(app.ServiceProvider!);
         using var cts = new System.Threading.CancellationTokenSource();
         var token = cts.Token;
         progressVm.CTS = cts;
         progressDialog.SetViewModel(progressVm);
-        if (desktop.MainWindow != null)
-        {
-            _ = progressDialog.ShowDialog(desktop.MainWindow);
-        }
+        _ = progressDialog.ShowDialog(desktop.MainWindow!);
 
         try
         {
@@ -674,7 +665,6 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
 
             int total = mods.Count;
             int completed = 0;
-            string basePath = ModpackService.GetModpackGameDirectory(CurrentModpack.Path ?? "");
 
             foreach (var mod in mods)
             {
@@ -683,12 +673,20 @@ public partial class DownloadEditPackViewModel : ObservableObject, IDisposable
                 {
                     "mod" => "mods",
                     "shader" => "shaderpacks",
-                    "resourcepack" => ModpackService.GetResourcePacksFolder(LoaderNow),
+                    "resourcepack" => "resourcepacks",
                     "map" => "saves",
                     _ => "mods"
                 };
 
+                string basePath = CurrentModpack.Path ?? "";
                 string targetDir = Path.Combine(basePath, subFolder);
+
+                bool hasOverrides = Directory.Exists(Path.Combine(basePath, "overrides"));
+                bool hasOverride = Directory.Exists(Path.Combine(basePath, "override"));
+
+                if (hasOverrides) targetDir = Path.Combine(basePath, "overrides", subFolder);
+                else if (hasOverride) targetDir = Path.Combine(basePath, "override", subFolder);
+                else if (Directory.Exists(Path.Combine(basePath, ".minecraft"))) targetDir = Path.Combine(basePath, ".minecraft", subFolder);
 
                 Directory.CreateDirectory(targetDir);
                 string fileName = Path.GetFileName(mod.Url ?? "");

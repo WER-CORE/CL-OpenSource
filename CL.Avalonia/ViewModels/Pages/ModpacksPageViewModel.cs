@@ -132,12 +132,8 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
         var filtered = string.IsNullOrEmpty(query)
             ? _allInstalledModpacks.ToList()
             : _allInstalledModpacks
-                .Where(m => (!string.IsNullOrWhiteSpace(m.Name) &&
-                             m.Name.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                            (!string.IsNullOrWhiteSpace(m.BadgeText) &&
-                             m.BadgeText.Contains(query, StringComparison.OrdinalIgnoreCase)) ||
-                            (!string.IsNullOrWhiteSpace(m.Description) &&
-                             m.Description.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .Where(m => !string.IsNullOrWhiteSpace(m.Name) &&
+                            m.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
                 .ToList();
 
         await Dispatcher.UIThread.InvokeAsync(() =>
@@ -151,7 +147,7 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
                     p,
                     pack => _ = PlayModpackAsync(pack),
                     pack => _ = DeleteModpackAsync(pack),
-                    pack => _ = OpenModpackFolder(pack),
+                    pack => OpenModpackFolder(pack),
                     pack => _ = EditModpackAsync(pack),
                     pack => _ = ExportModpackAsync(pack));
 
@@ -259,11 +255,11 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
-    private async Task OpenModpackFolder(InstalledModpack? pack)
+    private void OpenModpackFolder(InstalledModpack? pack)
     {
         if (pack != null && Directory.Exists(pack.Path))
         {
-            await AppFileDialogService.Current.OpenFolderInExplorerAsync(null, pack.Path);
+            UrlOpener.Open(pack.Path);
         }
     }
 
@@ -325,12 +321,6 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
                     Loader = pack.LoaderType,
                     LoaderVersion = pack.LoaderVersion,
                     HasCustomIcon = File.Exists(Path.Combine(pack.Path, "icon.png")),
-                    AccentColor = pack.AccentColor,
-                    BadgeText = pack.BadgeText,
-                    BannerPath = !string.IsNullOrWhiteSpace(pack.BannerPath) && File.Exists(pack.BannerPath)
-                        ? Path.GetFileName(pack.BannerPath)
-                        : null,
-                    Description = pack.Description,
                     Files = new List<ModInfo>()
                 };
 
@@ -518,11 +508,7 @@ public partial class ModpacksPageViewModel : ObservableObject, ITrimmablePage
             Height = pack.Height,
             IsConsoleLogOpened = pack.IsConsoleLogOpened,
             OPack = pack.OPack,
-            JavaPath = pack.JavaPath,
-            AccentColor = pack.AccentColor,
-            BadgeText = pack.BadgeText,
-            BannerPath = pack.BannerPath,
-            Description = pack.Description
+            JavaPath = pack.JavaPath
         };
 
         if (Application.Current is not App { ServiceProvider: { } sp } app) return;

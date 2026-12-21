@@ -9,8 +9,8 @@ namespace CL.Core.Services
 {
     public class WorldBackupInfo
     {
-        public string FileName { get; set; } = string.Empty;
-        public string FullPath { get; set; } = string.Empty;
+        public string FileName { get; set; }
+        public string FullPath { get; set; }
         public DateTime CreationTime { get; set; }
         public long SizeBytes { get; set; }
         public string SizeString
@@ -58,23 +58,22 @@ namespace CL.Core.Services
 
             return newID;
         }
-        private static string? GetSmartBackupRoot(string worldFolderPath)
+        private static string GetSmartBackupRoot(string worldFolderPath)
         {
             try
             {
                 DirectoryInfo worldDir = new DirectoryInfo(worldFolderPath);
 
-                DirectoryInfo? savesDir = worldDir.Parent;
+                DirectoryInfo savesDir = worldDir.Parent;
                 if (savesDir == null) return null;
 
-                DirectoryInfo? instanceDir = savesDir.Parent;
+                DirectoryInfo instanceDir = savesDir.Parent;
                 if (instanceDir == null) return null;
 
                 if (instanceDir.Name.Equals("override", StringComparison.OrdinalIgnoreCase) ||
                     instanceDir.Name.Equals("overrides", StringComparison.OrdinalIgnoreCase))
                 {
                     instanceDir = instanceDir.Parent;
-                    if (instanceDir == null) return null;
                 }
 
                 string backupsDir = Path.Combine(instanceDir.FullName, "backups");
@@ -93,7 +92,7 @@ namespace CL.Core.Services
                 return globalBackups;
             }
         }
-        private static string? GetSpecificBackupFolder(string worldFolderPath)
+        private static string GetSpecificBackupFolder(string worldFolderPath)
         {
             DirectoryInfo dirInfo = new DirectoryInfo(worldFolderPath);
             if (!dirInfo.Exists) return null;
@@ -103,7 +102,7 @@ namespace CL.Core.Services
 
             string specificFolderName = $"{worldName}_{worldID}";
 
-            string? rootBackupsFolder = GetSmartBackupRoot(worldFolderPath);
+            string rootBackupsFolder = GetSmartBackupRoot(worldFolderPath);
             if (string.IsNullOrEmpty(rootBackupsFolder)) return null;
 
             string finalPath = Path.Combine(rootBackupsFolder, "worlds", specificFolderName);
@@ -119,7 +118,7 @@ namespace CL.Core.Services
                 DirectoryInfo dirInfo = new DirectoryInfo(worldFolderPath);
                 if (!dirInfo.Exists) throw new DirectoryNotFoundException(LocalizationManager.GetString("Backups.WorldNotFound", "Світ не знайдено!"));
 
-                string? targetFolder = GetSpecificBackupFolder(worldFolderPath);
+                string targetFolder = GetSpecificBackupFolder(worldFolderPath);
                 if (targetFolder == null) return;
 
                 string timeStamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
@@ -152,7 +151,7 @@ namespace CL.Core.Services
                     var dirInfo = new DirectoryInfo(worldPath);
                     if (!dirInfo.Exists) return;
 
-                    string? targetFolder = GetSpecificBackupFolder(worldPath);
+                    string targetFolder = GetSpecificBackupFolder(worldPath);
                     if (targetFolder == null) return;
 
                     string levelDat = Path.Combine(worldPath, "level.dat");
@@ -225,7 +224,7 @@ namespace CL.Core.Services
         }
         public static List<WorldBackupInfo> GetBackupsForWorld(string worldFolderPath)
         {
-            string? folder = GetSpecificBackupFolder(worldFolderPath);
+            string folder = GetSpecificBackupFolder(worldFolderPath);
             var list = new List<WorldBackupInfo>();
 
             if (string.IsNullOrEmpty(folder) || !Directory.Exists(folder)) return list;
@@ -254,17 +253,13 @@ namespace CL.Core.Services
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
 
-                string? backupFolder = Path.GetDirectoryName(zipPath);
-                if (string.IsNullOrWhiteSpace(backupFolder))
-                {
-                    throw new DirectoryNotFoundException("Backup folder path is invalid.");
-                }
+                string backupFolder = Path.GetDirectoryName(zipPath);
 
                 string parentFolderName = new DirectoryInfo(backupFolder).Name;
 
                 int lastUnderscore = parentFolderName.LastIndexOf('_');
                 string realWorldName = (lastUnderscore > 0) ? parentFolderName.Substring(0, lastUnderscore) : parentFolderName;
-                string? originalID = (lastUnderscore > 0) ? parentFolderName.Substring(lastUnderscore + 1) : null;
+                string originalID = (lastUnderscore > 0) ? parentFolderName.Substring(lastUnderscore + 1) : null;
 
                 string targetWorldPath = Path.Combine(savesFolderPath, realWorldName);
                 string trashPath = Path.Combine(savesFolderPath, $"{realWorldName}_OLD_{(restoreTime ?? DateTime.Now).Ticks}");

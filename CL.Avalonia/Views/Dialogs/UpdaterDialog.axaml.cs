@@ -106,10 +106,12 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Windows
 
         private async void SelectPath_Click(object? sender, global::Avalonia.Interactivity.RoutedEventArgs e)
         {
-            string? selectedFolder = await AppFileDialogService.Current.PickFolderAsync(this, "Оберіть папку", installPath);
-            if (!string.IsNullOrWhiteSpace(selectedFolder))
+            var options = new FolderPickerOpenOptions { Title = "Оберіть папку" };
+            var result = await StorageProvider.OpenFolderPickerAsync(options);
+
+            if (result != null && result.Count > 0)
             {
-                installPath = selectedFolder;
+                installPath = result[0].Path.LocalPath;
                 PathTextBox.Text = installPath;
             }
         }
@@ -233,7 +235,6 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Windows
             if (File.Exists(expectedPath))
             {
                 Process.Start(new ProcessStartInfo { FileName = expectedPath, WorkingDirectory = Path.GetDirectoryName(expectedPath), UseShellExecute = true });
-                try { (global::Avalonia.Application.Current as App)?.ShutdownGamepadService(); } catch { }
                 Environment.Exit(0);
             }
             else

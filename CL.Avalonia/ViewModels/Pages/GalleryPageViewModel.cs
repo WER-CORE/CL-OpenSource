@@ -19,15 +19,9 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     private readonly ScreenshotService _screenshotService;
     private bool _isInitialized;
 
-    public void ClearSelection()
-    {
-        IsPreviewOpen = false;
-        SelectedScreenshot = null;
-    }
-
     public void TrimMemory()
     {
-        ClearSelection();
+        SelectedScreenshot = null;
         IsActionPanelVisible = false;
     }
 
@@ -41,7 +35,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
         Screenshots.Clear();
         Sources.Clear();
         _isInitialized = false;
-        ScreenshotCount = 0;
         IsNoScreenshotsVisible = true;
     }
 
@@ -51,8 +44,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     [ObservableProperty] private ScreenshotSourceItem? _selectedSource;
     [ObservableProperty] private ScreenshotItem? _selectedScreenshot;
     [ObservableProperty] private bool _isActionPanelVisible;
-    [ObservableProperty] private bool _isPreviewOpen;
-    [ObservableProperty] private int _screenshotCount;
     [ObservableProperty] private bool _isNoScreenshotsVisible = true;
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _selectedFileName = string.Empty;
@@ -134,7 +125,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     {
         if (IsLoading) return;
         IsLoading = true;
-        ClearSelection();
 
         try
         {
@@ -143,7 +133,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
             {
                 Screenshots.Clear();
                 SelectedScreenshot = null;
-                ScreenshotCount = 0;
                 IsNoScreenshotsVisible = true;
                 return;
             }
@@ -159,12 +148,10 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
                 {
                     Screenshots.Add(item);
                 }
-                ScreenshotCount = items.Count;
                 IsNoScreenshotsVisible = false;
             }
             else
             {
-                ScreenshotCount = 0;
                 IsNoScreenshotsVisible = true;
             }
         }
@@ -180,14 +167,17 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
-    public async Task OpenFolder()
+    public void OpenFolder()
     {
         string? path = SelectedSource?.FullScreenshotsPath;
         if (string.IsNullOrEmpty(path)) return;
 
         try
         {
-            await AppFileDialogService.Current.OpenFolderInExplorerAsync(null, path);
+            if (!Directory.Exists(path))
+                Directory.CreateDirectory(path);
+
+            UrlOpener.Open(path);
         }
         catch (Exception ex)
         {
@@ -203,21 +193,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
     }
 
     [RelayCommand]
-    public void OpenPreview()
-    {
-        if (SelectedScreenshot != null)
-        {
-            IsPreviewOpen = true;
-        }
-    }
-
-    [RelayCommand]
-    public void ClosePreview()
-    {
-        IsPreviewOpen = false;
-    }
-
-    [RelayCommand]
     private void ExecuteDeleteScreenshot() => DeleteScreenshot();
 
     public bool DeleteScreenshot()
@@ -229,8 +204,6 @@ public partial class GalleryPageViewModel : ObservableObject, ITrimmablePage
         {
             Screenshots.Remove(target);
             SelectedScreenshot = null;
-            IsPreviewOpen = false;
-            ScreenshotCount = Screenshots.Count;
             if (Screenshots.Count == 0) IsNoScreenshotsVisible = true;
             return true;
         }

@@ -173,7 +173,7 @@ namespace CL.Core.Services
                 var session = await authenticator.ExecuteForLauncherAsync();
 
                 var mojangApi = new Mojang(WebHelper.Client);
-                bool ownsGame = await mojangApi.CheckGameOwnership(session.AccessToken ?? string.Empty);
+                bool ownsGame = await mojangApi.CheckGameOwnership(session.AccessToken);
 
                 if (!ownsGame)
                 {
@@ -186,13 +186,12 @@ namespace CL.Core.Services
                     return null;
                 }
 
-                string sessionUsername = session.Username ?? string.Empty;
                 var profile = new ProfileItem
                 {
-                    NameAccount = sessionUsername,
-                    UUID = session.UUID ?? string.Empty,
-                    ImageUrl = $"https://mc-heads.net/avatar/{sessionUsername}",
-                    AccessToken = session.AccessToken ?? string.Empty,
+                    NameAccount = session.Username,
+                    UUID = session.UUID,
+                    ImageUrl = $"https://mc-heads.net/avatar/{session.Username}",
+                    AccessToken = session.AccessToken,
                     TypeAccount = AccountType.Microsoft,
                     LicenseType = "Premium",
                     LastAuthTime = DateTime.UtcNow.ToString("O")
@@ -279,7 +278,7 @@ namespace CL.Core.Services
 
                 var session = await authenticator.ExecuteForLauncherAsync();
 
-                profile.AccessToken = session.AccessToken ?? string.Empty;
+                profile.AccessToken = session.AccessToken;
                 profile.LastAuthTime = DateTime.UtcNow.ToString("O");
 
                 _profileManager.UpdateProfile(profile);
@@ -340,9 +339,9 @@ namespace CL.Core.Services
 
                 var profile = new ProfileItem
                 {
-                    NameAccount = session.Username ?? string.Empty,
-                    UUID = session.UUID ?? string.Empty,
-                    AccessToken = session.AccessToken ?? string.Empty,
+                    NameAccount = session.Username,
+                    UUID = session.UUID,
+                    AccessToken = session.AccessToken,
                     ImageUrl = $"{CL.Core.Platform.UIConfig.AssetScheme}/Assets/LittleSkinAccount.webp",
                     TypeAccount = AccountType.LittleSkin
                 };

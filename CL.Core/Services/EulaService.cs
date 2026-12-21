@@ -11,13 +11,13 @@ namespace CL.Core.Services
     public class EulaConfig
     {
         [JsonProperty("last_updated")]
-        public string LastUpdatedStr { get; set; } = string.Empty;
+        public string LastUpdatedStr { get; set; }
 
         [JsonProperty("mascot_message")]
-        public string MascotMessage { get; set; } = string.Empty;
+        public string MascotMessage { get; set; }
 
         [JsonProperty("text")]
-        public string Text { get; set; } = string.Empty;
+        public string Text { get; set; }
 
         [JsonIgnore]
         public DateTime LastUpdated
@@ -33,7 +33,7 @@ namespace CL.Core.Services
 
     public static class EulaService
     {
-        public static async Task<EulaConfig?> GetEulaAsync(string langCode = "uk_UA")
+        public static async Task<EulaConfig> GetEulaAsync(string langCode = "uk_UA")
         {
             try
             {
