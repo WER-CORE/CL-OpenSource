@@ -26,6 +26,7 @@
 		<PackageReference Include="DiscordRichPresence" Version="1.6.1.70" />
 		<PackageReference Include="GTranslate" Version="2.4.0" />
 		<PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
 		<PackageReference Include="MojangAPI" Version="2.1.0" />
 		<PackageReference Include="Mono.Nat" Version="3.0.4" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
