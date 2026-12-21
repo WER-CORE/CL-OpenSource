@@ -34,6 +34,9 @@ public partial class CreateModpackDialog : Window
         if (_boundVm != null)
         {
             _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm.ScrollToTopRequested -= ScrollResultsToTop;
+            _boundVm.CloseAction = null;
+            _boundVm = null;
         }
 
         _boundVm = DataContext as CreateModpackViewModel;
@@ -71,7 +74,10 @@ public partial class CreateModpackDialog : Window
         if (_boundVm != null)
         {
             _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm.ScrollToTopRequested -= ScrollResultsToTop;
+            _boundVm.CloseAction = null;
             _boundVm.Cleanup();
+            _boundVm = null;
         }
         _focusScopeTrap?.PopScope(MenuInstallerOverlay);
     }

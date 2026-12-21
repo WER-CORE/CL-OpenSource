@@ -35,6 +35,9 @@ public partial class DownloadEditPackDialog : Window
         if (_boundVm != null)
         {
             _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm.ScrollToTopRequested -= ScrollModsToTop;
+            _boundVm.CloseAction = null;
+            _boundVm = null;
         }
 
         _boundVm = DataContext as DownloadEditPackViewModel;
@@ -74,6 +77,9 @@ public partial class DownloadEditPackDialog : Window
         if (_boundVm != null)
         {
             _boundVm.PropertyChanged -= OnVmPropertyChanged;
+            _boundVm.ScrollToTopRequested -= ScrollModsToTop;
+            _boundVm.CloseAction = null;
+            _boundVm = null;
         }
         var overlay = this.FindControl<Grid>("VersionSelectionOverlay");
         if (overlay != null)

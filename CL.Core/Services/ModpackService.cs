@@ -931,12 +931,10 @@ namespace CL.Core.Services
             var result = new List<InstalledModpack>(packs.Count);
             var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var seenPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            string? launcherRoot = GetEffectiveLauncherPath();
 
             foreach (var pack in packs)
             {
                 if (pack == null) continue;
-                NormalizeSingleModpack(pack, launcherRoot);
                 if (string.IsNullOrWhiteSpace(pack.Name)) continue;
 
                 string? normalizedPath = TryNormalizeDirectoryPath(pack.Path);

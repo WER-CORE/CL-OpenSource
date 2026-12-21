@@ -184,11 +184,9 @@ public partial class App : Application
             }, handledEventsToo: true);
             InputElement.PointerPressedEvent.AddClassHandler<Control>((ctrl, e) =>
             {
-                if (e.GetCurrentPoint(ctrl).Properties.IsLeftButtonPressed &&
-                    ctrl is not Button &&
-                    ctrl is not ListBoxItem &&
-                    ctrl is not ComboBoxItem &&
-                    ctrl.Cursor != null &&
+                if (ctrl.Cursor != null &&
+                    ctrl is not (Button or ListBoxItem or ComboBoxItem) &&
+                    e.GetCurrentPoint(ctrl).Properties.IsLeftButtonPressed &&
                     ctrl.FindAncestorOfType<Button>() == null &&
                     ctrl.FindAncestorOfType<ListBoxItem>() == null &&
                     ctrl.FindAncestorOfType<ComboBoxItem>() == null)
