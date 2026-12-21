@@ -241,7 +241,7 @@ namespace CL.Core.Services
             }
         }
 
-        public async Task<MSession> LoginLittleSkinAsync(string email, string password)
+        public async Task<MSession?> LoginLittleSkinAsync(string email, string password)
         {
             var http = WebHelper.Client;
             var payload = new JObject
@@ -284,8 +284,8 @@ namespace CL.Core.Services
             }
 
             string username = json["selectedProfile"]?["name"]?.ToString() ?? email.Split('@')[0];
-            string uuid = json["selectedProfile"]?["id"]?.ToString();
-            string token = json["accessToken"]?.ToString();
+            string? uuid = json["selectedProfile"]?["id"]?.ToString();
+            string? token = json["accessToken"]?.ToString();
 
             if (username == null || uuid == null || token == null)
             {

@@ -40,7 +40,7 @@
 				</StackPanel>
 			</Button>
 
-			<ScrollViewer Margin="50,105,50,40" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+			<ScrollViewer x:Name="NewsArticleScrollViewer" Focusable="True" Margin="50,105,50,40" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
 				<StackPanel Spacing="16" MaxWidth="840" HorizontalAlignment="Left">
 					<TextBlock Text="{Binding SelectedNewsTitle}"
                                FontSize="22" FontWeight="Bold"
@@ -96,6 +96,7 @@
 				</ListBox.ItemTemplate>
 				<ListBox.Styles>
 					<Style Selector="ListBoxItem">
+						<Setter Property="Focusable" Value="False" />
 						<Setter Property="HorizontalAlignment" Value="Left" />
 						<Setter Property="Margin" Value="10" />
 						<Setter Property="Padding" Value="0" />

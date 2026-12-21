@@ -1,6 +1,4 @@
 using System;
-
-using System;
 using System.Collections.Generic;
 namespace CL.Core.Models
 {
@@ -32,7 +30,7 @@ namespace CL.Core.Models
         public bool OfflineModLauncher { get; set; } = false;
         public bool DisableGlassEffect { get; set; } = true;
         public bool IsCrashReportingEnabled { get; set; } = false;
-        public string LanguageCode { get; set; } = null;
+        public string? LanguageCode { get; set; }
         public int LastSelectedType { get; set; } = -1;
         public string LastSelectedVersion { get; set; } = "";
         public string LastSelectedModVersion { get; set; } = "";
@@ -68,7 +66,12 @@ namespace CL.Core.Models
         public string UpdateChannel { get; set; } = "Stable";
         public string SkippedUpdateVersion { get; set; } = "";
         public string SelectedFont { get; set; } = "Inter";
-        public object this[string propertyName]
+        public GamepadEmulationMode GamepadEmulationMode { get; set; } = GamepadEmulationMode.VanillaAndHistorical;
+        public double GamepadLookSensitivity { get; set; } = 1.0;
+        public bool GamepadInvertLookY { get; set; } = false;
+        public bool HideGamepadEmulationHint { get; set; } = false;
+        public string RemoteDesktopRestoreToken { get; set; } = "";
+        public object? this[string propertyName]
         {
             get
             {

@@ -335,7 +335,12 @@ public class LanWorldDiscoveryService : IAsyncDisposable, IDisposable
             if (forgeMatch.Success) return ("Forge", forgeMatch.Groups[1].Value);
 
             var fabricMatch = FabricLogPattern.Match(head);
-            if (fabricMatch.Success) return ("Fabric", fabricMatch.Groups[1].Value);
+            if (fabricMatch.Success)
+            {
+                string loader = head.Contains("Loading Minecraft Beta 1.7.3 with Fabric Loader", StringComparison.OrdinalIgnoreCase)
+                    ? BabricService.Name : "Fabric";
+                return (loader, fabricMatch.Groups[1].Value);
+            }
 
             var quiltMatch = QuiltLogPattern.Match(head);
             if (quiltMatch.Success) return ("Quilt", quiltMatch.Groups[1].Value);

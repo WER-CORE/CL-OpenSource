@@ -7,6 +7,6 @@ Exec=CL.Avalonia %u
 Icon=io.github.wer_core.cl-opensource
 Terminal=false
 Categories=Game;ActionGame;
-Keywords=minecraft;launcher;mojang;curseforge;modrinth;fabric;forge;neoforge;quilt;
+Keywords=minecraft;launcher;mojang;curseforge;modrinth;fabric;forge;neoforge;quilt;babric;
 StartupWMClass=CL.Avalonia
 MimeType=x-scheme-handler/clegendary;

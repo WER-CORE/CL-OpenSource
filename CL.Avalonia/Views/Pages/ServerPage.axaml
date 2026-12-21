@@ -128,6 +128,7 @@
                                     <Setter Property="Background" Value="Transparent" />
                                 </Style>
                                 <Style Selector="ListBoxItem">
+                                    <Setter Property="Focusable" Value="False" />
                                     <Setter Property="HorizontalContentAlignment" Value="Center" />
                                     <Setter Property="Padding" Value="0" />
                                     <Setter Property="Margin" Value="0,4" />

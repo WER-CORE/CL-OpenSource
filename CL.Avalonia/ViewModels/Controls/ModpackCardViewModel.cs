@@ -1,4 +1,5 @@
-﻿using Avalonia.Media.Imaging;
+﻿using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using CL.Core.Models;
 using CL.Core.Services;
 using CL_CLegendary_Launcher_.Avalonia.Services;
@@ -26,12 +27,24 @@ public partial class ModpackCardViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private string _description = string.Empty;
+    [ObservableProperty] private string _userDescription = string.Empty;
+    [ObservableProperty] private bool _hasUserDescription;
+    [ObservableProperty] private string _badgeText = string.Empty;
+    [ObservableProperty] private bool _hasBadge;
+    [ObservableProperty] private IBrush? _accentBrush;
+    [ObservableProperty] private IBrush? _badgeBackgroundBrush;
+    [ObservableProperty] private bool _hasCustomAccent;
     [ObservableProperty] private Bitmap? _icon;
+    [ObservableProperty] private Bitmap? _bannerImage;
+    [ObservableProperty] private bool _hasBanner;
     [ObservableProperty] private bool _isSettingsVisible;
 
     public void Dispose()
     {
         Icon = null;
+        BannerImage = null;
+        AccentBrush = null;
+        BadgeBackgroundBrush = null;
         OnPlay = null;
         OnDelete = null;
         OnOpenFolder = null;
@@ -53,7 +66,23 @@ public partial class ModpackCardViewModel : ObservableObject, IDisposable
     {
         Modpack = pack;
         Name = pack.Name ?? string.Empty;
-        Description = $"{pack.LoaderType} {pack.MinecraftVersion} : {pack.LoaderVersion}";
+        string loaderLabel = string.IsNullOrWhiteSpace(pack.LoaderVersion)
+            ? $"{pack.LoaderType} {pack.MinecraftVersion}".Trim()
+            : $"{pack.LoaderType} {pack.MinecraftVersion} : {pack.LoaderVersion}".Trim();
+        Description = loaderLabel;
+        UserDescription = pack.Description?.Trim() ?? string.Empty;
+        HasUserDescription = !string.IsNullOrWhiteSpace(UserDescription);
+        BadgeText = pack.BadgeText?.Trim() ?? string.Empty;
+        HasBadge = !string.IsNullOrWhiteSpace(BadgeText);
+
+        if (!string.IsNullOrWhiteSpace(pack.AccentColor) &&
+            Color.TryParse(pack.AccentColor.Trim(), out Color accentColor))
+        {
+            AccentBrush = new SolidColorBrush(accentColor);
+            BadgeBackgroundBrush = new SolidColorBrush(Color.FromArgb(46, accentColor.R, accentColor.G, accentColor.B));
+            HasCustomAccent = true;
+        }
+
         OnPlay = onPlay;
         OnDelete = onDelete;
         OnOpenFolder = onOpenFolder;
@@ -61,6 +90,22 @@ public partial class ModpackCardViewModel : ObservableObject, IDisposable
         OnExport = onShare;
 
         _ = LoadIconAsync(pack);
+        _ = LoadBannerAsync(pack);
+    }
+
+    private async Task LoadBannerAsync(InstalledModpack pack)
+    {
+        string? bannerPath = ModpackService.ResolveLocalBannerPath(pack.Path, pack.BannerPath);
+        if (string.IsNullOrWhiteSpace(bannerPath))
+        {
+            BannerImage = null;
+            HasBanner = false;
+            return;
+        }
+
+        Bitmap? bannerBitmap = await AvaloniaImageHelper.LoadOptimizedImageAsync(bannerPath, 480);
+        BannerImage = bannerBitmap;
+        HasBanner = bannerBitmap != null;
     }
 
     private async Task LoadIconAsync(InstalledModpack pack)

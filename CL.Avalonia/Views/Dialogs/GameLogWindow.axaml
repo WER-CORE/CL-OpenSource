@@ -196,6 +196,8 @@
                                                           Foreground="{DynamicResource MainForegroundBrush}" />
                                             <ComboBoxItem Content="{Binding AiProviderOllama}"
                                                           Foreground="{DynamicResource MainForegroundBrush}" />
+                                            <ComboBoxItem Content="Groq · openai/gpt-oss-120b"
+                                                          Foreground="{DynamicResource MainForegroundBrush}" />
                                         </ComboBox>
                                     </StackPanel>
                                 </Border>
@@ -248,6 +250,23 @@
                                                  FontSize="14" />
                                         <TextBlock Text="{Binding OllamaModelWarning}"
                                                    Foreground="#FFFFB300" TextWrapping="Wrap" FontSize="11" />
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Background="{DynamicResource MainBackgroundBrush}"
+                                        CornerRadius="8" Padding="15"
+                                        IsVisible="{Binding IsGroqProvider}">
+                                    <StackPanel Spacing="8">
+                                        <TextBlock Text="{Binding AiApiKeyTitle}"
+                                                   FontWeight="SemiBold" FontSize="14"
+                                                   Foreground="{DynamicResource MainForegroundBrush}" />
+                                        <TextBox Text="{Binding GroqApiKey}" PasswordChar="•"
+                                                 PlaceholderText="{Binding AiApiKeyPlaceholder}" Height="35" />
+                                        <Button Content="{Binding BtnOpenGroqConsole}" Command="{Binding OpenGroqConsoleCommand}"
+                                                Cursor="Hand" Background="{DynamicResource MainBackgroundButton}"
+                                                Foreground="{DynamicResource MainForegroundBrush}" />
+                                        <TextBlock Text="{Binding GroqCloudNotice}" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource MainForegroundBrush}" />
                                     </StackPanel>
                                 </Border>
 

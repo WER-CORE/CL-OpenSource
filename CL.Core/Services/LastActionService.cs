@@ -16,7 +16,7 @@ namespace CL.Core.Services
         private readonly string _lastActionsPath;
         private static readonly SemaphoreSlim _fileLock = new SemaphoreSlim(1, 1);
 
-        public event Action<List<Dictionary<string, string>>> OnActionsUpdated;
+        public event Action<List<Dictionary<string, string>>>? OnActionsUpdated;
 
         public LastActionService()
         {

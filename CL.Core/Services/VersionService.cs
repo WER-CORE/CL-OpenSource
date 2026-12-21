@@ -102,23 +102,24 @@ namespace CL.Core.Services
                 {
                     string json = await WebHelper.Client.GetStringAsync(url);
                     JObject manifest = JObject.Parse(json);
-                    JArray versions = (JArray)manifest["versions"];
-
-                    var manifestList = new List<(string Id, string Type)>();
-                    foreach (var version in versions)
+                    if (manifest["versions"] is JArray versions)
                     {
-                        string? id = version["id"]?.ToString();
-                        string? type = version["type"]?.ToString();
-                        if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(type)) continue;
+                        var manifestList = new List<(string Id, string Type)>();
+                        foreach (var version in versions)
+                        {
+                            string? id = version["id"]?.ToString();
+                            string? type = version["type"]?.ToString();
+                            if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(type)) continue;
 
-                        manifestList.Add((id, type));
+                            manifestList.Add((id, type));
 
-                        if (id == "a1.0.4") break;
-                    }
+                            if (id == "a1.0.4") break;
+                        }
 
-                    lock (_manifestLock)
-                    {
-                        _cachedVersionManifest = manifestList;
+                        lock (_manifestLock)
+                        {
+                            _cachedVersionManifest = manifestList;
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -129,7 +130,7 @@ namespace CL.Core.Services
 
             lock (_manifestLock)
             {
-                targetSlice = _cachedVersionManifest.Skip(skip).Take(take).ToList();
+                targetSlice = (_cachedVersionManifest ?? new()).Skip(skip).Take(take).ToList();
             }
 
             string iconBase = $"{CL.Core.Platform.UIConfig.AssetScheme}/Assets/";

@@ -58,7 +58,7 @@ public partial class ChangelogDialogViewModel : ObservableObject, IDisposable
 
     private async Task LoadChangelogAsync()
     {
-        string currentLang = SettingsManager.Default.LanguageCode;
+        string currentLang = SettingsManager.Default.LanguageCode ?? "uk";
         string cacheFolder = Path.Combine(PlatformPaths.AppDataDirectory(), "Cache", "Changelogs");
         Directory.CreateDirectory(cacheFolder);
         string cacheFile = Path.Combine(cacheFolder, $"{_versionId}_{currentLang}.md");
@@ -77,7 +77,7 @@ public partial class ChangelogDialogViewModel : ObservableObject, IDisposable
             ChangelogService changelogService = new ChangelogService();
             LoadingText = string.Format(LocalizationManager.GetString("ChangelogWindow.LoadingDescription", "Завантаження опису для {0}..."), _versionId);
 
-            string englishMarkdown = await Task.Run(async () =>
+            string? englishMarkdown = await Task.Run(async () =>
                 await changelogService.GetFullChangelogMarkdownAsync(_versionId)
             );
 
@@ -131,7 +131,7 @@ public partial class ChangelogDialogViewModel : ObservableObject, IDisposable
             case "release": default: query = $"Java Edition {cleanId}"; break;
         }
 
-        string currentLang = SettingsManager.Default.LanguageCode;
+        string currentLang = SettingsManager.Default.LanguageCode ?? "uk";
 
         string baseUrl = currentLang.StartsWith("uk", StringComparison.OrdinalIgnoreCase)
             ? "https://uk.minecraft.wiki"

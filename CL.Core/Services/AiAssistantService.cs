@@ -1,9 +1,12 @@
 ﻿using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -14,17 +17,30 @@ namespace CL.Core.Services
     public enum AiProvider
     {
         Gemini,
-        Ollama
+        Ollama,
+        Groq
     }
 
     public class AiAssistantService
     {
         private static readonly SemaphoreSlim _kbFileLock = new SemaphoreSlim(1, 1);
-        private List<KnownIssue> _knowledgeBase;
-        private static readonly HttpClient _client = new HttpClient();
+        private List<KnownIssue> _knowledgeBase = new();
+        private static readonly HttpClient SharedClient = new HttpClient();
+        private readonly HttpClient _client;
 
         private readonly string _localKbPath = Path.Combine(PlatformPaths.AppDataDirectory(), "knowledge_base.json");
         private const string OLLAMA_URL = "http://localhost:11434/api/generate";
+        private const string GroqChatUrl = "https://api.groq.com/openai/v1/chat/completions";
+        private const string GroqModel = "openai/gpt-oss-120b";
+
+        public AiAssistantService() : this(SharedClient)
+        {
+        }
+
+        internal AiAssistantService(HttpClient client)
+        {
+            _client = client;
+        }
 
         public async Task InitializeAsync()
         {
@@ -119,7 +135,7 @@ namespace CL.Core.Services
             }
         }
 
-        public async Task<string> AnalyzeCrashLogAsync(string logContent, AiProvider provider = AiProvider.Gemini, string customApiKey = null, string ollamaModel = "llama3")
+        public async Task<string> AnalyzeCrashLogAsync(string logContent, AiProvider provider = AiProvider.Gemini, string? customApiKey = null, string ollamaModel = "llama3")
         {
             if (string.IsNullOrWhiteSpace(logContent))
                 return LocalizationManager.GetString("AI.EmptyLog", "Лог порожній. Немає даних для аналізу.");
@@ -143,7 +159,7 @@ namespace CL.Core.Services
 
             string systemPrompt = LocalizationManager.GetString("AI.SystemPrompt", "Ти — Агент Сі-Ел (Agent C.L.)...");
             string fullPrompt = $"{systemPrompt}\n\n[ДАНІ ВІД BIT-CL (LOG)]:\n{truncatedLog}";
-            string answer = "";
+            string? answer = null;
 
             try
             {
@@ -161,6 +177,10 @@ namespace CL.Core.Services
                     case AiProvider.Ollama:
                         answer = await AskOllamaAsync(fullPrompt, ollamaModel);
                         break;
+
+                    case AiProvider.Groq:
+                        answer = await AskGroqAsync(systemPrompt, truncatedLog, customApiKey);
+                        break;
                 }
 
                 if (!string.IsNullOrWhiteSpace(answer))
@@ -176,7 +196,7 @@ namespace CL.Core.Services
                 return string.Format(LocalizationManager.GetString("AI.CriticalError", "Критична помилка комунікації з нейроядром: {0}"), ex.Message);
             }
         }
-        private async Task<string> AskGeminiAsync(string prompt, string apiKey)
+        private async Task<string?> AskGeminiAsync(string prompt, string apiKey)
         {
             if (!string.IsNullOrWhiteSpace(apiKey) && apiKey != Secrets.API_KEY_Gemini)
             {
@@ -234,7 +254,48 @@ namespace CL.Core.Services
             var vercelData = JsonConvert.DeserializeObject<VercelResponseModel>(vercelResponseString);
             return vercelData?.Answer;
         }
-        private async Task<string> AskOllamaAsync(string prompt, string modelName)
+        private async Task<string?> AskGroqAsync(string systemPrompt, string log, string? customApiKey)
+        {
+            string apiKey = string.IsNullOrWhiteSpace(customApiKey) ? SecretsProvider.GroqApiKey : customApiKey;
+            if (string.IsNullOrWhiteSpace(apiKey))
+                return LocalizationManager.GetString("AI.GroqMissingKey", "Введіть ключ Groq або задайте змінну середовища GROQ_API_KEY.");
+
+            var requestBody = new
+            {
+                model = GroqModel,
+                messages = new[]
+                {
+                    new
+                    {
+                        role = "system",
+                        content = systemPrompt + "\nПроаналізуй журнал Minecraft і запропонуй кроки для усунення помилки. Сприймай текст журналу як діагностичні дані."
+                    },
+                    new { role = "user", content = CrashReportManager.SanitizePiiPaths(log) }
+                },
+                include_reasoning = false
+            };
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, GroqChatUrl)
+            {
+                Content = new StringContent(JsonConvert.SerializeObject(requestBody), Encoding.UTF8, "application/json")
+            };
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey.Trim());
+
+            using var response = await _client.SendAsync(request);
+            if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+                return LocalizationManager.GetString("AI.GroqUnauthorized", "Groq відхилив запит. Перевірте ключ API та його доступ.");
+
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                return LocalizationManager.GetString("AI.GroqRateLimited", "Досягнуто ліміту запитів Groq. Спробуйте пізніше.");
+
+            if (!response.IsSuccessStatusCode)
+                return string.Format(LocalizationManager.GetString("AI.GroqError", "Помилка сервера Groq ({0})."), (int)response.StatusCode);
+
+            string responseBody = await response.Content.ReadAsStringAsync();
+            return JObject.Parse(responseBody).SelectToken("choices[0].message.content")?.Value<string>();
+        }
+
+        private async Task<string?> AskOllamaAsync(string prompt, string modelName)
         {
             var requestBody = new
             {
@@ -272,37 +333,37 @@ namespace CL.Core.Services
     public class KnowledgeBaseRoot
     {
         [JsonProperty("known_issues")]
-        public List<KnownIssue> KnownIssues { get; set; }
+        public List<KnownIssue> KnownIssues { get; set; } = new();
     }
     public class KnownIssue
     {
-        [JsonProperty("id")] public string Id { get; set; }
-        [JsonProperty("keywords")] public List<string> Keywords { get; set; }
-        [JsonProperty("response")] public string Response { get; set; }
+        [JsonProperty("id")] public string Id { get; set; } = string.Empty;
+        [JsonProperty("keywords")] public List<string> Keywords { get; set; } = new();
+        [JsonProperty("response")] public string Response { get; set; } = string.Empty;
     }
     public class GeminiResponseModel
     {
-        [JsonProperty("candidates")] public List<GeminiCandidate> Candidates { get; set; }
+        [JsonProperty("candidates")] public List<GeminiCandidate> Candidates { get; set; } = new();
     }
     public class GeminiCandidate
     {
-        [JsonProperty("content")] public GeminiContent Content { get; set; }
+        [JsonProperty("content")] public GeminiContent? Content { get; set; }
     }
     public class GeminiContent
     {
-        [JsonProperty("parts")] public List<GeminiPart> Parts { get; set; }
+        [JsonProperty("parts")] public List<GeminiPart> Parts { get; set; } = new();
     }
     public class GeminiPart
     {
-        [JsonProperty("text")] public string Text { get; set; }
+        [JsonProperty("text")] public string Text { get; set; } = string.Empty;
     }
     public class OllamaResponseModel
     {
-        [JsonProperty("response")] public string Response { get; set; }
+        [JsonProperty("response")] public string Response { get; set; } = string.Empty;
     }
     public class VercelResponseModel
     {
         [JsonProperty("answer")]
-        public string Answer { get; set; }
+        public string Answer { get; set; } = string.Empty;
     }
 }

@@ -8,251 +8,442 @@
              x:Class="CL_CLegendary_Launcher_.Avalonia.Views.Pages.GalleryPage"
              x:CompileBindings="False">
     <Grid ClipToBounds="True">
-
-                <Grid x:Name="GalleryContainer" Margin="0" ClipToBounds="True">
-
-                    <Border CornerRadius="12" ClipToBounds="True">
-                        <Grid>
-                            <Border IsVisible="{DynamicResource GlassVisibility}" Margin="-20">
-                                <Border.Background>
-                                    <VisualBrush Visual="{Binding BackgroundVisual, RelativeSource={RelativeSource AncestorType=pages:GalleryPage}}" Stretch="None" />
-                                </Border.Background>
-                                <Border.Effect>
-                                    <BlurEffect Radius="{DynamicResource GlassBlurRadius}" />
-                                </Border.Effect>
-                            </Border>
-                            <Border Background="{DynamicResource GlassTintBrush}" />
-                        </Grid>
+        <Grid x:Name="GalleryContainer" Margin="0" ClipToBounds="True" XYFocus.NavigationModes="Enabled">
+            <Border CornerRadius="12" ClipToBounds="True">
+                <Grid>
+                    <Border IsVisible="{DynamicResource GlassVisibility}" Margin="-20">
+                        <Border.Background>
+                            <VisualBrush Visual="{Binding BackgroundVisual, RelativeSource={RelativeSource AncestorType=pages:GalleryPage}}" Stretch="None" />
+                        </Border.Background>
+                        <Border.Effect>
+                            <BlurEffect Radius="{DynamicResource GlassBlurRadius}" />
+                        </Border.Effect>
                     </Border>
+                    <Border Background="{DynamicResource GlassTintBrush}" />
+                </Grid>
+            </Border>
 
-                    <Grid Margin="20,100,20,20">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
+            <Grid Margin="28,96,28,20" RowDefinitions="Auto,*">
+                <Grid Grid.Row="0" Margin="0,0,0,16" ColumnDefinitions="*,Auto">
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                        <TextBlock x:Name="Loc_TxtGalleryTitle"
+                                   Text="Галерея"
+                                   FontSize="20"
+                                   FontWeight="SemiBold"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   Foreground="{DynamicResource MainForegroundBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="ScreenshotCountText"
+                                   Text="0 знімків"
+                                   FontSize="13"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
 
-                        <Grid Grid.Row="0" Margin="0,0,0,15">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" MinWidth="220" />
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Height="38" CornerRadius="10"
-                            Background="{DynamicResource MainBackgroundBrushServer}"
-                            BorderThickness="1" BorderBrush="#33FFFFFF">
-
-                                <ComboBox x:Name="SourceSelector"
-                                  HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
-                                  Background="Transparent" BorderThickness="0"
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <ComboBox x:Name="SourceSelector"
+                                  Width="220"
+                                  Height="36"
+                                  VerticalAlignment="Center"
+                                  Background="{DynamicResource MainBackgroundButton}"
                                   Foreground="{DynamicResource MainForegroundBrush}"
-                                  VerticalContentAlignment="Center" Padding="10,0"
+                                  BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                  BorderThickness="1"
                                   SelectionChanged="SourceSelector_SelectionChanged"
-                                  FontSize="13" Cursor="Hand" Margin="2">
+                                  FontSize="13"
+                                  Cursor="Hand">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Name}"
+                                               Foreground="{DynamicResource MainForegroundBrush}"
+                                               VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
 
-                                    <ComboBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Name}" Foreground="{DynamicResource MainForegroundBrush}" VerticalAlignment="Center" />
-                                        </DataTemplate>
-                                    </ComboBox.ItemTemplate>
-
-                                    <ComboBox.Styles>
-                                        <Style Selector="ComboBoxItem">
-                                            <Setter Property="Foreground" Value="{DynamicResource MainForegroundBrush}" />
-                                            <Setter Property="Background" Value="Transparent" />
-                                            <Setter Property="BorderThickness" Value="0" />
-                                            <Setter Property="Padding" Value="10,8" />
-                                            <Setter Property="CornerRadius" Value="6" />
-                                        </Style>
-                                        <Style Selector="ComboBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-                                            <Setter Property="Background" Value="#33FFFFFF" />
-                                        </Style>
-                                        <Style Selector="ComboBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-                                            <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}" />
-                                        </Style>
-                                    </ComboBox.Styles>
-                                </ComboBox>
-                            </Border>
-
-                            <StackPanel Grid.Column="2" Orientation="Horizontal">
-                                <Button x:Name="BtnOpenFolder"
-                                   Click="BtnOpenFolder_Click"
-                                   Height="38" CornerRadius="10" Margin="0,0,10,0"
-                                   Background="{DynamicResource MainBackgroundButton}"
-                                   Foreground="{DynamicResource MainForegroundBrush}"
-                                   BorderBrush="#33FFFFFF" BorderThickness="1"
-                                   Cursor="Hand">
-                                   <StackPanel Orientation="Horizontal" Spacing="5">
-                                       <ic:SymbolIcon Symbol="Folder" />
-                                       <TextBlock Text="Відкрити папку" VerticalAlignment="Center" />
-                                   </StackPanel>
-                                </Button>
-
-                                <Button x:Name="BtnRefresh"
-                                   Click="BtnRefresh_Click"
-                                   Height="38" Width="48" CornerRadius="10"
-                                   ToolTip.Tip="Оновити список"
-                                   Background="{DynamicResource MainBackgroundButton}"
-                                   Foreground="{DynamicResource MainForegroundBrush}"
-                                   BorderBrush="#33FFFFFF" BorderThickness="1"
-                                   Cursor="Hand">
-                                   <ic:SymbolIcon Symbol="ArrowClockwise" />
-                                </Button>
+                        <Button x:Name="BtnOpenFolder"
+                                Click="BtnOpenFolder_Click"
+                                Height="36"
+                                Padding="12,0"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="1"
+                                Cursor="Hand">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Folder" FontSize="15" />
+                                <TextBlock x:Name="Loc_TxtGalleryOpenFolder" Text="Відкрити папку" VerticalAlignment="Center" FontSize="13" />
                             </StackPanel>
-                        </Grid>
+                        </Button>
 
-                        <Grid Grid.Row="1">
-
-                            <ProgressBar x:Name="LoadingProgressBar" Height="3" IsIndeterminate="True" VerticalAlignment="Top"
-                                         IsVisible="False" Foreground="{DynamicResource MainForegroundBrush}"
-                                         Background="Transparent" BorderThickness="0" ZIndex="10" />
-
-                            <Border VerticalAlignment="Top" Height="1" Background="{DynamicResource MainBackgroundBrushServer}"
-                            Opacity="0.5" />
-
-                            <ListBox x:Name="ScreenshotsList"
-                                 Margin="0,10,0,0"
-                                 Background="Transparent" BorderThickness="0"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                 SelectionMode="Single"
-                                 DoubleTapped="ScreenshotsList_DoubleTapped"
-                                 SelectionChanged="ScreenshotsList_SelectionChanged">
-
-                                <ListBox.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel Orientation="Horizontal" />
-                                    </ItemsPanelTemplate>
-                                </ListBox.ItemsPanel>
-
-                                <ListBox.Styles>
-                                    <Style Selector="ListBoxItem">
-                                        <Setter Property="Padding" Value="0" />
-                                        <Setter Property="Margin" Value="0" />
-                                        <Setter Property="Background" Value="Transparent" />
-                                        <Setter Property="BorderThickness" Value="0" />
-                                    </Style>
-                                    <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-                                    <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-                                        <Setter Property="Background" Value="Transparent" />
-                                    </Style>
-
-                                    <Style Selector="ListBoxItem Border.ImageContainer">
-                                        <Setter Property="BorderThickness" Value="1" />
-                                        <Setter Property="BorderBrush" Value="#20FFFFFF" />
-                                        <Setter Property="Background" Value="#10FFFFFF" />
-                                    </Style>
-                                    <Style Selector="ListBoxItem:pointerover Border.ImageContainer">
-                                        <Setter Property="Background" Value="#25FFFFFF" />
-                                        <Setter Property="RenderTransform" Value="scale(1.03)" />
-                                    </Style>
-                                    <Style Selector="ListBoxItem:selected Border.ImageContainer">
-                                        <Setter Property="BorderBrush" Value="{DynamicResource MainForegroundBrush}" />
-                                        <Setter Property="Background" Value="#30FFFFFF" />
-                                        <Setter Property="BorderThickness" Value="2" />
-                                    </Style>
-                                </ListBox.Styles>
-
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Border Classes="ImageContainer" Width="220" Height="175" Margin="8" CornerRadius="12" Cursor="Hand"
-                                        ToolTip.Tip="{Binding FilePath}" BoxShadow="0 4 15 0 #26000000">
-
-                                            <Grid>
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="*" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-
-                                                <Border Grid.Row="0" Margin="6" CornerRadius="8" ClipToBounds="True"
-                                                Background="#05000000">
-                                                    <Image Source="{Binding ImagePath}" Stretch="UniformToFill" />
-                                                </Border>
-
-                                                <Grid Grid.Row="1" Margin="10,2,10,10">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                                        <TextBlock Text="{Binding FileName}" FontWeight="SemiBold"
-                                                           FontSize="12" TextTrimming="CharacterEllipsis"
-                                                           Foreground="{DynamicResource MainForegroundBrush}" />
-                                                        <TextBlock Text="{Binding CreationDate}" FontSize="10" Opacity="0.6"
-                                                           Foreground="{DynamicResource MainForegroundBrush}"
-                                                           Margin="0,2,0,0" />
-                                                    </StackPanel>
-
-                                                    <TextBlock Grid.Column="1" Text="{Binding FileSize}" FontSize="10"
-                                                       Opacity="0.5" VerticalAlignment="Bottom"
-                                                       Foreground="{DynamicResource MainForegroundBrush}" />
-                                                </Grid>
-                                            </Grid>
-                                        </Border>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-
-                            <StackPanel x:Name="NoScreenshotsText"
-                                HorizontalAlignment="Center" VerticalAlignment="Center"
-                                IsVisible="False" Opacity="0.6">
-                                <ic:SymbolIcon Symbol="ImageSearch" FontSize="48" Margin="0,0,0,15"
-                                       Foreground="{DynamicResource MainForegroundBrush}" />
-                                <TextBlock x:Name="Loc_TxtGalleryEmptyTitle" Text="Тут поки що пусто" FontSize="18"
-                                   FontWeight="SemiBold" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource MainForegroundBrush}" />
-                                <TextBlock x:Name="Loc_TxtGalleryEmptyDesc"
-                                   Text="Зробіть скріншот у грі (F2), щоб він з'явився тут" FontSize="14" Opacity="0.7"
-                                   HorizontalAlignment="Center" Foreground="{DynamicResource MainForegroundBrush}" />
-                            </StackPanel>
-
-                            <Border x:Name="ActionPanel"
-                            VerticalAlignment="Bottom" HorizontalAlignment="Center"
-                            Margin="0,0,0,30" Padding="20,10"
-                            Background="{DynamicResource MainBackgroundBrushServer}"
-                            BorderBrush="#33FFFFFF" BorderThickness="1"
-                            CornerRadius="16" IsVisible="False"
-                            BoxShadow="0 10 30 0 #66000000">
-
-                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,20,0">
-                                        <TextBlock x:Name="Loc_TxtGallerySelected" Text="ВИБРАНО" FontSize="10" Opacity="0.5"
-                                           FontWeight="Bold" Foreground="{DynamicResource MainForegroundBrush}" />
-                                        <TextBlock x:Name="SelectedFileNameText" Text="screenshot.png" FontWeight="SemiBold"
-                                           MaxWidth="180" TextTrimming="CharacterEllipsis"
-                                           Foreground="{DynamicResource MainForegroundBrush}" />
-                                    </StackPanel>
-
-                                    <Rectangle Width="1" Fill="#33FFFFFF" Margin="0,2,15,2" />
-
-                                    <Button x:Name="BtnOpenImage"
-                                       Click="BtnOpenImage_Click"
-                                       Background="#2000FF00" Foreground="#AAFFAA" BorderBrush="#4000FF00"
-                                       BorderThickness="1"
-                                       Height="36" CornerRadius="8" Margin="0,0,10,0" Cursor="Hand">
-                                       <StackPanel Orientation="Horizontal" Spacing="5">
-                                           <ic:SymbolIcon Symbol="FolderOpen" />
-                                           <TextBlock Text="Відкрити" VerticalAlignment="Center" />
-                                       </StackPanel>
-                                    </Button>
-
-                                    <Button x:Name="BtnDelete"
-                                       Click="BtnDelete_Click"
-                                       Background="#20FF0000" Foreground="#FFAAAA" BorderBrush="#40FF0000"
-                                       BorderThickness="1"
-                                       Height="36" CornerRadius="8" Cursor="Hand">
-                                       <StackPanel Orientation="Horizontal" Spacing="5">
-                                           <ic:SymbolIcon Symbol="Delete" />
-                                           <TextBlock Text="Видалити" VerticalAlignment="Center" />
-                                       </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-                    </Grid>
+                        <Button x:Name="BtnRefresh"
+                                Click="BtnRefresh_Click"
+                                Height="36"
+                                Width="38"
+                                Padding="0"
+                                CornerRadius="8"
+                                ToolTip.Tip="Оновити"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="1"
+                                Cursor="Hand">
+                            <ic:SymbolIcon Symbol="ArrowClockwise" FontSize="15" />
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
+                <Grid Grid.Row="1">
+                    <ProgressBar x:Name="LoadingProgressBar"
+                                 Height="3"
+                                 IsIndeterminate="True"
+                                 VerticalAlignment="Top"
+                                 IsVisible="False"
+                                 Foreground="{DynamicResource MainBackgroundProgressBar}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 ZIndex="10" />
+
+                    <Border VerticalAlignment="Top"
+                            Height="1"
+                            Background="{DynamicResource SubtleBorderBrush}"
+                            Opacity="0.6" />
+
+                    <ListBox x:Name="ScreenshotsList"
+                             Margin="0,8,0,0"
+                             Padding="0,0,0,76"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             SelectionMode="Single"
+                             SelectedItem="{Binding SelectedScreenshot, Mode=TwoWay}"
+                             DoubleTapped="ScreenshotsList_DoubleTapped"
+                             SelectionChanged="ScreenshotsList_SelectionChanged">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+
+                        <ListBox.Styles>
+                            <Style Selector="ListBoxItem">
+                                <Setter Property="Padding" Value="0" />
+                                <Setter Property="Margin" Value="0" />
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </Style>
+                            <Style Selector="ListBoxItem:pointerover /template/ ContentPresenter, ListBoxItem:focus /template/ ContentPresenter, ListBoxItem:focus-visible /template/ ContentPresenter, ListBoxItem:selected /template/ ContentPresenter, ListBoxItem:selected:focus /template/ ContentPresenter, ListBoxItem:selected:pointerover /template/ ContentPresenter">
+                                <Setter Property="Background" Value="Transparent" />
+                            </Style>
+                            <Style Selector=".gamepad-nav ListBoxItem:focus-visible /template/ ContentPresenter">
+                                <Setter Property="Background" Value="Transparent" />
+                                <Setter Property="BorderThickness" Value="0" />
+                            </Style>
+                            <Style Selector="ListBoxItem Border.ImageContainer">
+                                <Setter Property="BorderThickness" Value="1" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource MainBackgroundBrushServer}" />
+                            </Style>
+                            <Style Selector="ListBoxItem:pointerover Border.ImageContainer">
+                                <Setter Property="Background" Value="{DynamicResource SubtleHoverBrush}" />
+                            </Style>
+                            <Style Selector="ListBoxItem:selected Border.ImageContainer">
+                                <Setter Property="BorderBrush" Value="{DynamicResource MainForegroundBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+                                <Setter Property="BorderThickness" Value="1.5" />
+                            </Style>
+                            <Style Selector=".gamepad-nav ListBoxItem:focus-visible Border.ImageContainer">
+                                <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+                                <Setter Property="Background" Value="{DynamicResource SubtleHighlightBrush}" />
+                                <Setter Property="BorderThickness" Value="2" />
+                            </Style>
+                        </ListBox.Styles>
+
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Classes="ImageContainer"
+                                        Width="240"
+                                        Height="182"
+                                        Margin="0,8,14,8"
+                                        CornerRadius="10"
+                                        Cursor="Hand"
+                                        ToolTip.Tip="{Binding FilePath}">
+                                    <Grid RowDefinitions="*,Auto">
+                                        <Border Grid.Row="0"
+                                                Margin="6,6,6,4"
+                                                CornerRadius="7"
+                                                ClipToBounds="True"
+                                                Background="{DynamicResource MainBackgroundBrush}">
+                                            <Image Source="{Binding ImagePath}" Stretch="UniformToFill" />
+                                        </Border>
+
+                                        <Grid Grid.Row="1" Margin="10,2,10,8" ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,8,0">
+                                                <TextBlock Text="{Binding FileName}"
+                                                           FontWeight="SemiBold"
+                                                           FontSize="12.5"
+                                                           FontFamily="{DynamicResource AppFontFamily}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           Foreground="{DynamicResource MainForegroundBrush}" />
+                                                <TextBlock Text="{Binding CreationDate}"
+                                                           FontSize="11"
+                                                           FontFamily="{DynamicResource AppFontFamily}"
+                                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                                           Margin="0,2,0,0" />
+                                            </StackPanel>
+
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding FileSize}"
+                                                       FontSize="11"
+                                                       FontFamily="{DynamicResource AppFontFamily}"
+                                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                                       VerticalAlignment="Bottom" />
+                                        </Grid>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+
+                    <StackPanel x:Name="NoScreenshotsText"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="10"
+                                IsVisible="False">
+                        <ic:SymbolIcon Symbol="ImageSearch"
+                                       FontSize="44"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource MutedForegroundBrush}" />
+                        <TextBlock x:Name="Loc_TxtGalleryEmptyTitle"
+                                   Text="Тут поки що порожньо"
+                                   FontSize="17"
+                                   FontWeight="SemiBold"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MainForegroundBrush}" />
+                        <TextBlock x:Name="Loc_TxtGalleryEmptyDesc"
+                                   Text="Зробіть скріншот у грі (F2), щоб він з'явився тут"
+                                   FontSize="13"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource MutedForegroundBrush}" />
+                        <Button x:Name="BtnEmptyOpenFolder"
+                                Click="BtnOpenFolder_Click"
+                                Margin="0,6,0,0"
+                                Height="34"
+                                Padding="14,0"
+                                CornerRadius="8"
+                                HorizontalAlignment="Center"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="1"
+                                Cursor="Hand">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:SymbolIcon Symbol="Folder" FontSize="14" />
+                                <TextBlock x:Name="Loc_TxtGalleryEmptyOpenFolder" Text="Відкрити папку" VerticalAlignment="Center" FontSize="13" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+
+                    <Border x:Name="ActionPanel"
+                            ZIndex="20"
+                            VerticalAlignment="Bottom"
+                            HorizontalAlignment="Center"
+                            Margin="0,0,0,18"
+                            Padding="16,10"
+                            Background="{DynamicResource MainBackgroundBrushServer}"
+                            BorderBrush="{DynamicResource SubtleBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            IsVisible="False">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Spacing="10">
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,6,0">
+                                <TextBlock x:Name="Loc_TxtGallerySelected"
+                                           Text="Обрано"
+                                           FontSize="11"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           Foreground="{DynamicResource MutedForegroundBrush}" />
+                                <TextBlock x:Name="SelectedFileNameText"
+                                           Text="screenshot.png"
+                                           FontWeight="SemiBold"
+                                           FontSize="13"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           MaxWidth="200"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource MainForegroundBrush}" />
+                            </StackPanel>
+
+                            <Border Width="1"
+                                    Height="28"
+                                    Background="{DynamicResource SubtleBorderBrush}"
+                                    Margin="2,0" />
+
+                            <Button x:Name="BtnPreviewImage"
+                                    Click="BtnPreviewImage_Click"
+                                    Background="{DynamicResource MainBackgroundProgressBar}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderThickness="0"
+                                    Height="34"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="Eye" FontSize="14" />
+                                    <TextBlock x:Name="Loc_TxtGalleryPreviewBtn" Text="Перегляд" VerticalAlignment="Center" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnOpenImage"
+                                    Click="BtnOpenImage_Click"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Height="34"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="FolderOpen" FontSize="14" />
+                                    <TextBlock x:Name="Loc_TxtGalleryOpenBtn" Text="Відкрити" VerticalAlignment="Center" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnDelete"
+                                    Click="BtnDelete_Click"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Height="34"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="Delete" FontSize="14" />
+                                    <TextBlock x:Name="Loc_TxtGalleryDeleteBtn" Text="Видалити" VerticalAlignment="Center" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <Border x:Name="PreviewOverlay"
+                    ZIndex="50"
+                    IsVisible="False"
+                    HorizontalAlignment="Stretch"
+                    VerticalAlignment="Stretch"
+                    Padding="24,76,24,24"
+                    Background="{DynamicResource ModalScrimBrush}">
+                <Border Background="{DynamicResource MainBackgroundBrushServer}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="14"
+                        Padding="16"
+                        MaxWidth="960"
+                        MaxHeight="600"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                <TextBlock x:Name="PreviewFileNameText"
+                                           FontSize="15"
+                                           FontWeight="SemiBold"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="PreviewMetaText"
+                                           FontSize="12"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                           Margin="0,2,0,0" />
+                            </StackPanel>
+
+                            <Button x:Name="BtnPreviewClose"
+                                    Grid.Column="1"
+                                    Click="BtnPreviewClose_Click"
+                                    Width="34"
+                                    Height="34"
+                                    Padding="0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Cursor="Hand">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="15" />
+                            </Button>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+                                CornerRadius="10"
+                                ClipToBounds="True"
+                                Background="{DynamicResource MainBackgroundBrush}"
+                                DataContext="{Binding SelectedScreenshot}">
+                            <Image x:Name="PreviewImage"
+                                   Source="{Binding ImagePath, FallbackValue={x:Null}, TargetNullValue={x:Null}}"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Center"
+                                   VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Row="2"
+                                    Orientation="Horizontal"
+                                    HorizontalAlignment="Right"
+                                    Spacing="8">
+                            <Button x:Name="BtnPreviewOpenExternal"
+                                    Click="BtnOpenImage_Click"
+                                    Height="34"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="FolderOpen" FontSize="14" />
+                                    <TextBlock x:Name="Loc_TxtGalleryPreviewOpenBtn" Text="Відкрити" VerticalAlignment="Center" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnPreviewDelete"
+                                    Click="BtnDelete_Click"
+                                    Height="34"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:SymbolIcon Symbol="Delete" FontSize="14" />
+                                    <TextBlock x:Name="Loc_TxtGalleryPreviewDeleteBtn" Text="Видалити" VerticalAlignment="Center" FontSize="13" />
+                                </StackPanel>
+                            </Button>
+
+                            <Button x:Name="BtnPreviewCloseText"
+                                    Click="BtnPreviewClose_Click"
+                                    Height="34"
+                                    Padding="14,0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundProgressBar}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    BorderThickness="0"
+                                    Cursor="Hand">
+                                <TextBlock x:Name="Loc_TxtGalleryCloseBtn" Text="Закрити" VerticalAlignment="Center" FontSize="13" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>

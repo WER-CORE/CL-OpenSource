@@ -1,0 +1,540 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ic="using:FluentIcons.Avalonia"
+        xmlns:dialogs="using:CL_CLegendary_Launcher_.Avalonia.Views.Dialogs"
+        x:Class="CL_CLegendary_Launcher_.Avalonia.Views.Dialogs.GamepadFileExplorerDialog"
+        Width="960"
+        Height="640"
+        MaxHeight="680"
+        MinWidth="720"
+        MinHeight="480"
+        WindowStartupLocation="CenterOwner"
+        ExtendClientAreaToDecorationsHint="True"
+        ExtendClientAreaTitleBarHeightHint="-1"
+        WindowDecorations="None"
+        CanResize="True"
+        ShowInTaskbar="False"
+        Background="Transparent"
+        TransparencyLevelHint="Transparent"
+        TransparencyBackgroundFallback="Transparent">
+
+    <Window.Styles>
+        <Style Selector="Button.close-btn:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C42B1C" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Window.Styles>
+
+    <Border Margin="10"
+            CornerRadius="14"
+            Background="{DynamicResource MainBackgroundBrushServer}"
+            BorderBrush="{DynamicResource SubtleBorderBrush}"
+            BorderThickness="1"
+            ClipToBounds="True"
+            BoxShadow="0 10 30 0 #80000000">
+        <Panel>
+            <Grid x:Name="MainContentGrid" RowDefinitions="48,*,Auto">
+                <Border Grid.Row="0"
+                        Background="{DynamicResource MainBackgroundBrush}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="0,0,0,1"
+                        Padding="16,0"
+                        PointerPressed="Header_PointerPressed">
+                    <Grid ColumnDefinitions="*,260,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock x:Name="TitleTextBlock"
+                                   Grid.Column="0"
+                                   Text="Провідник файлів"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MainForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBox x:Name="SearchTextBox"
+                                 Grid.Column="1"
+                                 Classes="cl-input"
+                                 Height="32"
+                                 VerticalAlignment="Center"
+                                 FontFamily="{DynamicResource AppFontFamily}"
+                                 FontSize="12"
+                                 PlaceholderText="Пошук за назвою..."
+                                 TextChanged="SearchTextBox_TextChanged" />
+                        <Button x:Name="ClearSearchButton"
+                                Grid.Column="2"
+                                Classes="subtle-action"
+                                Click="ClearSearchButton_Click"
+                                IsVisible="False"
+                                Width="32"
+                                Height="30"
+                                CornerRadius="6"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center">
+                            <ic:SymbolIcon Symbol="Dismiss" FontSize="13" />
+                        </Button>
+                        <Button x:Name="CloseButton"
+                                Grid.Column="3"
+                                Classes="close-btn subtle-action"
+                                Click="CloseButton_Click"
+                                Width="34"
+                                Height="30"
+                                CornerRadius="6"
+                                Padding="0"
+                                HorizontalContentAlignment="Center"
+                                VerticalContentAlignment="Center">
+                            <ic:SymbolIcon Symbol="Dismiss" FontSize="15" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <Grid Grid.Row="1" Margin="14" ColumnDefinitions="230,*" ColumnSpacing="12">
+                    <Border Grid.Column="0"
+                            Background="{DynamicResource MainBackgroundBrush}"
+                            BorderBrush="{DynamicResource SubtleBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="8">
+                        <Grid RowDefinitions="Auto,*">
+                            <TextBlock x:Name="PlacesHeaderTextBlock"
+                                       Grid.Row="0"
+                                       Text="Швидкий доступ"
+                                       Foreground="{DynamicResource MutedForegroundBrush}"
+                                       FontFamily="{DynamicResource AppFontFamily}"
+                                       FontSize="12"
+                                       FontWeight="SemiBold"
+                                       Margin="6,4,6,8" />
+                            <ListBox x:Name="QuickPlacesListBox"
+                                     Grid.Row="1"
+                                     Focusable="False"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     SelectionChanged="QuickPlacesListBox_SelectionChanged"
+                                     KeyDown="QuickPlacesListBox_KeyDown"
+                                     DoubleTapped="QuickPlacesListBox_DoubleTapped">
+                                <ListBox.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Spacing="4" />
+                                    </ItemsPanelTemplate>
+                                </ListBox.ItemsPanel>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate x:DataType="dialogs:QuickPlaceRow">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8" Margin="4,2">
+                                            <Panel Grid.Column="0" VerticalAlignment="Center">
+                                                <ic:SymbolIcon Symbol="FolderOpen" FontSize="16" IsVisible="{Binding IsStart}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                                <ic:SymbolIcon Symbol="Desktop" FontSize="16" IsVisible="{Binding IsDesktop}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                                <ic:SymbolIcon Symbol="ArrowDownload" FontSize="16" IsVisible="{Binding IsDownloads}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                                <ic:SymbolIcon Symbol="Cube" FontSize="16" IsVisible="{Binding IsLauncher}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                                <ic:SymbolIcon Symbol="Folder" FontSize="16" IsVisible="{Binding IsDefaultFolderIcon}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                            </Panel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Label}"
+                                                       Foreground="{DynamicResource MainForegroundBrush}"
+                                                       FontFamily="{DynamicResource AppFontFamily}"
+                                                       FontSize="13"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                        <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                            <Button x:Name="UpButton"
+                                    Grid.Column="0"
+                                    Click="UpButton_Click"
+                                    Height="36"
+                                    Padding="12,0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <ic:SymbolIcon Symbol="ArrowLeft" FontSize="15" />
+                                    <TextBlock x:Name="UpButtonTextBlock"
+                                               Text="Вгору"
+                                               FontFamily="{DynamicResource AppFontFamily}"
+                                               FontSize="13"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+
+                            <Border Grid.Column="1"
+                                    Background="{DynamicResource MainBackgroundBrush}"
+                                    BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="8"
+                                    Padding="10,0"
+                                    Height="36">
+                                <TextBlock x:Name="CurrentPathTextBlock"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           FontSize="13"
+                                           TextTrimming="CharacterEllipsis" />
+                            </Border>
+
+                            <Button x:Name="ActionsButton"
+                                    Grid.Column="2"
+                                    Click="ActionsButton_Click"
+                                    Height="36"
+                                    Padding="14,0"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}"
+                                    Cursor="Hand">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <ic:SymbolIcon Symbol="Wrench" FontSize="15" />
+                                    <TextBlock x:Name="ActionsButtonTextBlock"
+                                               Text="Дії"
+                                               FontFamily="{DynamicResource AppFontFamily}"
+                                               FontSize="13"
+                                               VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+                                Background="{DynamicResource MainBackgroundBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="10"
+                                Padding="6">
+                            <Grid>
+                                <ListBox x:Name="EntriesListBox"
+                                         Focusable="False"
+                                         Background="Transparent"
+                                         BorderThickness="0"
+                                         DoubleTapped="EntriesListBox_DoubleTapped">
+                                    <ListBox.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ListBox.ItemsPanel>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate x:DataType="dialogs:FileEntryRow">
+                                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="4,3">
+                                                <Panel Grid.Column="0" VerticalAlignment="Center">
+                                                    <ic:SymbolIcon Symbol="Folder" FontSize="17" IsVisible="{Binding IsDirectory}" Foreground="{DynamicResource MainForegroundBrush}" />
+                                                    <ic:SymbolIcon Symbol="Document" FontSize="17" IsVisible="{Binding IsFile}" Foreground="{DynamicResource MutedForegroundBrush}" />
+                                                </Panel>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="{Binding Name}"
+                                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                                           FontFamily="{DynamicResource AppFontFamily}"
+                                                           FontSize="13"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2"
+                                                           Text="{Binding SizeText}"
+                                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                                           FontFamily="{DynamicResource AppFontFamily}"
+                                                           FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           Margin="8,0,4,0" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <TextBlock x:Name="EmptyFolderTextBlock"
+                                           Text="Папка порожня"
+                                           IsVisible="False"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"
+                                           Foreground="{DynamicResource MutedForegroundBrush}"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           FontSize="14" />
+                            </Grid>
+                        </Border>
+
+                        <TextBlock x:Name="StatusTextBlock"
+                                   Grid.Row="2"
+                                   IsVisible="False"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </Grid>
+
+                <Border Grid.Row="2"
+                        Background="{DynamicResource MainBackgroundBrush}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="0,1,0,0"
+                        Padding="14,10">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                        <TextBlock x:Name="HintsTextBlock"
+                                   Grid.Column="0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis" />
+
+                        <Button x:Name="OpenInOsButton"
+                                Grid.Column="1"
+                                Classes="subtle-action"
+                                Click="OpenInOsButton_Click"
+                                Height="36"
+                                Padding="14,0"
+                                CornerRadius="8">
+                            <TextBlock x:Name="OpenInOsButtonText"
+                                       Text="Відкрити в ОС"
+                                       FontFamily="{DynamicResource AppFontFamily}"
+                                       FontSize="13"
+                                       VerticalAlignment="Center" />
+                        </Button>
+
+                        <Button x:Name="CloseFooterButton"
+                                Grid.Column="2"
+                                Click="CloseButton_Click"
+                                Height="36"
+                                MinWidth="110"
+                                Padding="16,0"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                Cursor="Hand">
+                            <TextBlock x:Name="CloseFooterButtonText"
+                                       Text="Закрити"
+                                       FontFamily="{DynamicResource AppFontFamily}"
+                                       FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Button>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <Border x:Name="ActionMenuOverlay"
+                    IsVisible="False"
+                    Background="#99000000">
+                <Border Width="320"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Background="{DynamicResource MainBackgroundBrushServer}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="16">
+                    <StackPanel Spacing="8">
+                        <TextBlock x:Name="ActionMenuTitleTextBlock"
+                                   Text="Дії"
+                                   Foreground="{DynamicResource MainForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Margin="0,0,0,4" />
+                        <Button x:Name="MenuNewFolderButton"
+                                Click="MenuNewFolderButton_Click"
+                                Height="38"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="12,0" />
+                        <Button x:Name="MenuRenameButton"
+                                Click="MenuRenameButton_Click"
+                                Height="38"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="12,0" />
+                        <Button x:Name="MenuCopyButton"
+                                Click="MenuCopyButton_Click"
+                                Height="38"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="12,0" />
+                        <Button x:Name="MenuPasteButton"
+                                Click="MenuPasteButton_Click"
+                                Height="38"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="12,0" />
+                        <Button x:Name="MenuDeleteButton"
+                                Click="MenuDeleteButton_Click"
+                                Height="38"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left"
+                                Padding="12,0" />
+                        <Button x:Name="MenuCancelButton"
+                                Click="MenuCancelButton_Click"
+                                Height="36"
+                                CornerRadius="8"
+                                Classes="subtle-action"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center"
+                                Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <Border x:Name="NameInputOverlay"
+                    IsVisible="False"
+                    Background="#99000000">
+                <Border Width="420"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Background="{DynamicResource MainBackgroundBrushServer}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="NameInputTitleTextBlock"
+                                   Text="Нова папка"
+                                   Foreground="{DynamicResource MainForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold" />
+                        <TextBox x:Name="NameInputTextBox"
+                                 Classes="cl-input"
+                                 Height="38"
+                                 FontFamily="{DynamicResource AppFontFamily}"
+                                 FontSize="13"
+                                 KeyDown="NameInputTextBox_KeyDown" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Button x:Name="NameCancelButton"
+                                    Grid.Column="1"
+                                    Click="NameCancelButton_Click"
+                                    Height="36"
+                                    MinWidth="100"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}" />
+                            <Button x:Name="NameConfirmButton"
+                                    Grid.Column="2"
+                                    Classes="primary-cta"
+                                    Click="NameConfirmButton_Click"
+                                    Height="36"
+                                    MinWidth="110"
+                                    CornerRadius="8" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <Border x:Name="ConfirmDeleteOverlay"
+                    IsVisible="False"
+                    Background="#99000000">
+                <Border Width="420"
+                        VerticalAlignment="Center"
+                        HorizontalAlignment="Center"
+                        Background="{DynamicResource MainBackgroundBrushServer}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="18">
+                    <StackPanel Spacing="12">
+                        <TextBlock x:Name="ConfirmDeleteTitleTextBlock"
+                                   Text="Підтвердження видалення"
+                                   Foreground="{DynamicResource MainForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="15"
+                                   FontWeight="SemiBold" />
+                        <TextBlock x:Name="ConfirmDeleteMessageTextBlock"
+                                   Foreground="{DynamicResource MutedForegroundBrush}"
+                                   FontFamily="{DynamicResource AppFontFamily}"
+                                   FontSize="13"
+                                   TextWrapping="Wrap" />
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                            <Button x:Name="DeleteCancelButton"
+                                    Grid.Column="1"
+                                    Click="DeleteCancelButton_Click"
+                                    Height="36"
+                                    MinWidth="100"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource MainBackgroundButton}"
+                                    Foreground="{DynamicResource MainForegroundBrush}" />
+                            <Button x:Name="DeleteConfirmButton"
+                                    Grid.Column="2"
+                                    Classes="primary-cta"
+                                    Click="DeleteConfirmButton_Click"
+                                    Height="36"
+                                    MinWidth="110"
+                                    CornerRadius="8" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </Border>
+
+            <Border x:Name="TextPreviewOverlay"
+                    IsVisible="False"
+                    Background="#99000000"
+                    Padding="28">
+                <Border Background="{DynamicResource MainBackgroundBrushServer}"
+                        BorderBrush="{DynamicResource SubtleBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="12"
+                        Padding="14">
+                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                            <TextBlock x:Name="PreviewTitleTextBlock"
+                                       Grid.Column="0"
+                                       Foreground="{DynamicResource MainForegroundBrush}"
+                                       FontFamily="{DynamicResource AppFontFamily}"
+                                       FontSize="14"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                            <Button x:Name="PreviewTopCloseButton"
+                                    Grid.Column="1"
+                                    Classes="close-btn subtle-action"
+                                    Click="PreviewCloseButton_Click"
+                                    Width="32"
+                                    Height="28"
+                                    CornerRadius="6"
+                                    Padding="0">
+                                <ic:SymbolIcon Symbol="Dismiss" FontSize="14" />
+                            </Button>
+                        </Grid>
+
+                        <Border Grid.Row="1"
+                                Background="{DynamicResource MainBackgroundBrush}"
+                                BorderBrush="{DynamicResource SubtleBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="8"
+                                Padding="10">
+                            <ScrollViewer x:Name="PreviewScrollViewer"
+                                          HorizontalScrollBarVisibility="Auto"
+                                          VerticalScrollBarVisibility="Auto"
+                                          Focusable="True">
+                                <TextBlock x:Name="PreviewContentTextBlock"
+                                           Foreground="{DynamicResource MainForegroundBrush}"
+                                           FontFamily="{DynamicResource AppFontFamily}"
+                                           FontSize="12"
+                                           TextWrapping="Wrap" />
+                            </ScrollViewer>
+                        </Border>
+
+                        <Button x:Name="PreviewCloseButton"
+                                Grid.Row="2"
+                                HorizontalAlignment="Right"
+                                Click="PreviewCloseButton_Click"
+                                Height="34"
+                                MinWidth="110"
+                                CornerRadius="8"
+                                Background="{DynamicResource MainBackgroundButton}"
+                                Foreground="{DynamicResource MainForegroundBrush}" />
+                    </Grid>
+                </Border>
+            </Border>
+        </Panel>
+    </Border>
+</Window>

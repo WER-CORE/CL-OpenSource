@@ -6,14 +6,14 @@ namespace CL.Core.Services
 {
     public class GameSessionManager
     {
-        private Timer _gameTimer;
-        private string _currentMode;
+        private Timer? _gameTimer;
+        private string _currentMode = string.Empty;
 
-        public event Action<string> OnSessionUpdated;
+        public event Action<string>? OnSessionUpdated;
 
         public void StartGameSession(string mode)
         {
-            _currentMode = mode;
+            _currentMode = mode ?? string.Empty;
 
             if (_gameTimer != null) return;
 
@@ -34,16 +34,16 @@ namespace CL.Core.Services
             }
         }
 
-        private void GameTimer_Tick(object sender, ElapsedEventArgs e)
+        private void GameTimer_Tick(object? sender, ElapsedEventArgs e)
         {
             double oneMinuteInHours = 1.0 / 60.0;
-            string mode = _currentMode?.ToLower();
+            string? mode = _currentMode?.ToLowerInvariant();
             if (mode == "vanila" || mode == "vanilla") SettingsManager.Default.StatsGameVanila += oneMinuteInHours;
             else if (mode == "mod") SettingsManager.Default.StatsGameMod += oneMinuteInHours;
             else if (mode == "server") SettingsManager.Default.StatsGameServer += oneMinuteInHours;
 
             SettingsManager.Save();
-            OnSessionUpdated?.Invoke(_currentMode);
+            OnSessionUpdated?.Invoke(_currentMode ?? string.Empty);
         }
 
         public string GetFormattedStats()

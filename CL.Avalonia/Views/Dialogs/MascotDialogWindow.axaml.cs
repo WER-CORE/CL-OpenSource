@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using CL.Core.Models;
 using CL.Core.Services;
 using CL_CLegendary_Launcher_.Avalonia.Services;
@@ -14,12 +15,14 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Dialogs
         {
             InitializeComponent();
             this.EnableAutoMemoryCleanup();
+            InitializeGamepadSupport();
         }
 
         public MascotDialogWindow(string message, string title, MascotEmotion emotion, bool isQuestion)
         {
             InitializeComponent();
             this.EnableAutoMemoryCleanup();
+            InitializeGamepadSupport();
 
             TitleTxt.Text = title;
             MessageTxt.Text = message;
@@ -36,6 +39,33 @@ namespace CL_CLegendary_Launcher_.Avalonia.Views.Dialogs
             }
 
             SetMascotImage(emotion);
+        }
+
+        private void InitializeGamepadSupport()
+        {
+            Opened += OnDialogOpened;
+            Closed += OnDialogClosed;
+        }
+
+        private void OnDialogOpened(object? sender, EventArgs e)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (!IsVisible) return;
+                Button? target = BtnOK.IsVisible && BtnOK.IsEffectivelyEnabled
+                    ? BtnOK
+                    : (BtnCancel.IsVisible && BtnCancel.IsEffectivelyEnabled ? BtnCancel : null);
+                if (target != null)
+                {
+                    TopLevel.GetTopLevel(this)?.FocusManager?.Focus(target, NavigationMethod.Directional, KeyModifiers.None);
+                }
+            }, DispatcherPriority.Loaded);
+        }
+
+        private void OnDialogClosed(object? sender, EventArgs e)
+        {
+            Opened -= OnDialogOpened;
+            Closed -= OnDialogClosed;
         }
 
         private void ApplyLocalization(bool isQuestion)

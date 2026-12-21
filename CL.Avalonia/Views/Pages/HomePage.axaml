@@ -27,12 +27,26 @@
 		<Style Selector="Grid.footer-scale-btn:pointerover, Border.footer-scale-btn:pointerover">
 			<Setter Property="RenderTransform" Value="scale(1.03)" />
 		</Style>
-		<Style Selector="Grid.footer-scale-btn:focus-visible, Border.footer-scale-btn:focus-visible">
-			<Setter Property="RenderTransform" Value="scale(1.03)" />
+		<Style Selector="Grid.footer-scale-btn > Border">
+			<Setter Property="Opacity" Value="0.5" />
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="BorderBrush" Value="Transparent" />
+		</Style>
+		<Style Selector=".gamepad-nav Grid.footer-scale-btn:focus-visible > Border">
+			<Setter Property="BorderThickness" Value="2" />
+			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+		</Style>
+		<Style Selector="Border.footer-scale-btn">
+			<Setter Property="BorderThickness" Value="1" />
+			<Setter Property="BorderBrush" Value="{DynamicResource SubtleBorderBrush}" />
+		</Style>
+		<Style Selector=".gamepad-nav Border.footer-scale-btn:focus-visible">
+			<Setter Property="BorderThickness" Value="2" />
+			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
 		</Style>
 		<Style Selector="Border.play-hitbox">
 			<Setter Property="Background" Value="Transparent" />
-			<Setter Property="BorderThickness" Value="1.5" />
+			<Setter Property="BorderThickness" Value="2" />
 			<Setter Property="BorderBrush" Value="Transparent" />
 			<Setter Property="Focusable" Value="True" />
 			<Setter Property="Transitions">
@@ -47,8 +61,9 @@
 		<Style Selector="Border.play-hitbox:pressed">
 			<Setter Property="Background" Value="#2A000000" />
 		</Style>
-		<Style Selector="Border.play-hitbox:focus-visible">
-			<Setter Property="BorderBrush" Value="#FFFFFFFF" />
+		<Style Selector=".gamepad-nav Border.play-hitbox:focus-visible">
+			<Setter Property="BorderThickness" Value="2" />
+			<Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusLightBorderBrush}" />
 		</Style>
 	</UserControl.Styles>
 
@@ -120,7 +135,7 @@
 
 						<ListBox.ItemsPanel>
 							<ItemsPanelTemplate>
-								<VirtualizingStackPanel />
+								<StackPanel />
 							</ItemsPanelTemplate>
 						</ListBox.ItemsPanel>
 
@@ -189,7 +204,7 @@
                                   Focusable="True" KeyDown="FooterItem_KeyDown" Tag="Settings"
                                   PointerPressed="SettingPanel_PointerPressed" Background="Transparent">
 								<Border x:Name="SettingPanel" CornerRadius="12"
-                                        Background="{DynamicResource MainBackgroundButton}" Opacity="0.5" />
+                                        Background="{DynamicResource MainBackgroundButton}" />
 								<StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0">
 									<Path Width="20" Height="20" Stretch="Uniform"
                                           Fill="{DynamicResource MainForegroundBrush}"
@@ -258,7 +273,7 @@
 								</FlyoutBase.AttachedFlyout>
 
 								<Border x:Name="FolderPanel" CornerRadius="12"
-                                        Background="{DynamicResource MainBackgroundButton}" Opacity="0.5" />
+                                        Background="{DynamicResource MainBackgroundButton}" />
 								<Grid VerticalAlignment="Center" Margin="10,0" ColumnDefinitions="Auto,*,Auto">
 									<Path Grid.Column="0" Width="20" Height="20" Stretch="Uniform"
                                           Fill="{DynamicResource MainForegroundBrush}"
@@ -334,7 +349,7 @@
 								</FlyoutBase.AttachedFlyout>
 
 								<Border x:Name="InfoLauncherPanel" CornerRadius="12"
-                                        Background="{DynamicResource MainBackgroundButton}" Opacity="0.5" />
+                                        Background="{DynamicResource MainBackgroundButton}" />
 								<Grid VerticalAlignment="Center" Margin="10,0" ColumnDefinitions="Auto,*,Auto">
 									<Path Grid.Column="0" Width="20" Height="20" Stretch="Uniform"
                                           Fill="{DynamicResource MainForegroundBrush}"
@@ -461,15 +476,15 @@
 
 					<ListBox.ItemsPanel>
 						<ItemsPanelTemplate>
-							<VirtualizingStackPanel />
+							<StackPanel />
 						</ItemsPanelTemplate>
 					</ListBox.ItemsPanel>
 
 					<ListBox.ItemTemplate>
 						<DataTemplate x:DataType="ctrlVm:HistoryActionItemViewModel">
-							<Button Command="{Binding ExecuteActionCommand}"
-									Background="Transparent"
-									BorderThickness="0"
+							<Button Classes="subtle-action"
+									Command="{Binding ExecuteActionCommand}"
+									CornerRadius="6"
 									Padding="4,2"
 									HorizontalAlignment="Stretch"
 									HorizontalContentAlignment="Left"
@@ -484,6 +499,7 @@
 
 					<ListBox.Styles>
 						<Style Selector="ListBoxItem">
+							<Setter Property="Focusable" Value="False" />
 							<Setter Property="Padding" Value="2,1" />
 							<Setter Property="Margin" Value="0" />
 						</Style>
@@ -539,9 +555,10 @@
 					<StackPanel Orientation="Vertical" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="2,0,0,0">
 
 						<Border x:Name="SelectVersionVanila" Classes="footer-scale-btn"
-                                BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="9"
+                                CornerRadius="9"
                                 Background="{DynamicResource MainBackgroundBrushServer}"
                                 Width="145" Height="40" Margin="0,0,0,6"
+                                Focusable="True" Tag="Vanilla" KeyDown="VersionTypeItem_KeyDown"
                                 Cursor="Hand"
                                 PointerPressed="SelectVersionVanila_PointerPressed">
 							<Grid Margin="0,0,0,1">
@@ -564,9 +581,10 @@
 						</Border>
 
 						<Border x:Name="SelectVersionOptifine" Classes="footer-scale-btn"
-                                BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="9"
+                                CornerRadius="9"
                                 Background="{DynamicResource MainBackgroundBrushServer}"
                                 Width="145" Height="40" Margin="0,0,0,6"
+                                Focusable="True" Tag="Optifine" KeyDown="VersionTypeItem_KeyDown"
                                 Cursor="Hand"
                                 PointerPressed="SelectVersionOptifine_PointerPressed">
 							<Grid>
@@ -589,9 +607,10 @@
 						</Border>
 
 						<Border x:Name="SelectVersionRedirect" Classes="footer-scale-btn"
-                                BorderThickness="1" BorderBrush="{DynamicResource SubtleBorderBrush}" CornerRadius="9"
+                                CornerRadius="9"
                                 Background="{DynamicResource MainBackgroundBrushServer}"
                                 Width="145" Height="40"
+                                Focusable="True" Tag="Redirect" KeyDown="VersionTypeItem_KeyDown"
                                 Cursor="Hand"
                                 PointerPressed="SelectVersionRedirect_PointerPressed">
 							<Grid>
@@ -634,7 +653,7 @@
 								<ColumnDefinition Width="114" />
 							</Grid.ColumnDefinitions>
 
-							<ListBox x:Name="VersionList" Tapped="VersionList_Tapped"
+							<ListBox x:Name="VersionList" Tapped="VersionList_Tapped" KeyDown="VersionList_KeyDown"
                                      Grid.Column="0" Margin="0,0,5,0"
                                      FontSize="16" FontFamily="Arial"
                                      Background="{x:Null}" BorderBrush="Transparent"
@@ -728,7 +747,7 @@
 									</ListBox.ItemsPanel>
 								</ListBox>
 
-								<ListBox x:Name="VersionListMod" Tapped="VersionListMod_Tapped" Grid.Column="1" Margin="2,10,0,0"
+								<ListBox x:Name="VersionListMod" Tapped="VersionListMod_Tapped" KeyDown="VersionListMod_KeyDown" Grid.Column="1" Margin="2,10,0,0"
                                          Background="{x:Null}" Foreground="{DynamicResource MainForegroundBrush}"
                                          FontSize="10" ItemsSource="{Binding OptifineModVersions}"
                                          SelectedItem="{Binding SelectedOptifineModVersion}">

@@ -91,7 +91,7 @@ public class TutorialTourManager
                 TitleKey = "TutorialTour.Step4Title",
                 DefaultTitle = "Створення збірок",
                 DescriptionKey = "TutorialTour.Step4Desc",
-                DefaultDescription = "Тут створюються окремі збірки під будь-яке ядро (Forge, Fabric, NeoForge чи Quilt). Кожна збірка живе у власній папці, тому моди не перемішуються між собою і гра працює стабільно.",
+                DefaultDescription = "Тут створюються окремі збірки під будь-яке ядро (Forge, Fabric, NeoForge, Quilt або Babric). Кожна збірка живе у власній папці, тому моди не перемішуються між собою і гра працює стабільно.",
                 Placement = CardPlacement.Below,
                 VerticalOffset = 20
             },

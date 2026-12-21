@@ -64,11 +64,30 @@
             <Setter Property="Background" Value="{DynamicResource MainBackgroundButton}"/>
             <Setter Property="Opacity" Value="0.8"/>
         </Style>
+
+        <Style Selector=".gamepad-nav ColorSpectrum:focus-visible, .gamepad-nav ColorSlider:focus-visible, .gamepad-nav TabItem:focus-visible">
+            <Setter Property="FocusAdorner">
+                <FocusAdornerTemplate>
+                    <Border BorderThickness="2"
+                            BorderBrush="{DynamicResource GamepadFocusBorderBrush}"
+                            Background="Transparent"
+                            CornerRadius="6" />
+                </FocusAdornerTemplate>
+            </Setter>
+        </Style>
+
+        <Style Selector=".gamepad-nav ColorView ListBoxItem:focus-visible">
+            <Setter Property="FocusAdorner" Value="{x:Null}" />
+            <Setter Property="BorderThickness" Value="2" />
+            <Setter Property="BorderBrush" Value="{DynamicResource GamepadFocusBorderBrush}" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
     </Window.Styles>
 
     <Border Background="{DynamicResource MainBackgroundBrush}"
             CornerRadius="16" BorderThickness="1" BorderBrush="#33FFFFFF"
-            Margin="10" ClipToBounds="True" BoxShadow="0 4 20 0 #4D000000">
+            Margin="10" ClipToBounds="True" BoxShadow="0 4 20 0 #4D000000"
+            KeyboardNavigation.TabNavigation="Cycle">
 
         <Grid Margin="20,0,20,20">
             <Grid.RowDefinitions>
@@ -85,19 +104,23 @@
                            Foreground="{DynamicResource MainForegroundBrush}" Opacity="0.3" />
             </Border>
 
-            <ColorView Grid.Row="1"
+            <ColorView x:Name="PickerColorView"
+                       Grid.Row="1"
                        Color="{Binding SelectedColor, Mode=TwoWay}"
                        IsAlphaEnabled="False"
+                       IsAlphaVisible="False"
                        HorizontalAlignment="Center"
                        VerticalAlignment="Center" />
 
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
-                <Button Content="{Binding CancelButtonText}" Width="100" Height="35" Margin="0,0,10,0"
+                <Button x:Name="CancelButton"
+                        Content="{Binding CancelButtonText}" Width="100" Height="35" Margin="0,0,10,0"
                         Classes="cancelBtn" Foreground="{DynamicResource MainForegroundBrush}"
                         Command="{Binding CancelCommand}" Cursor="Hand" FontFamily="{DynamicResource AppFontFamily}"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="6" />
 
-                <Button Content="{Binding ApplyButtonText}" Width="100" Height="35"
+                <Button x:Name="ApplyButton"
+                        Content="{Binding ApplyButtonText}" Width="100" Height="35"
                         Classes="applyBtn" Foreground="{DynamicResource MainForegroundBrush}"
                         Command="{Binding ApplyCommand}" Cursor="Hand" FontFamily="{DynamicResource AppFontFamily}"
                         HorizontalContentAlignment="Center" VerticalContentAlignment="Center" CornerRadius="6" />
