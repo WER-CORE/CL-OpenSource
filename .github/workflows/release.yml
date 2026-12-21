@@ -408,7 +408,6 @@ jobs:
             - --socket=pulseaudio
             - --device=dri
             - --device=input
-            - --device-if=all:!has-input-device
             - --filesystem=xdg-download
             - --filesystem=/run/media
             - --filesystem=xdg-run/discord-ipc-0
